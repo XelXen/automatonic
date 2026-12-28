@@ -90,7 +90,6 @@ try {
       const { state } = window.workshop;
       state.selected.value = 0;
       state.tool.value = 'strike';
-      state.idle.value = true;
       const game = window.automatonic;
       const { touch } = game;
       window.touches = 0;
@@ -99,6 +98,7 @@ try {
         touch.apply(game, args);
       };
     });
+    await until(() => window.workshop.state.idle.value);
     const tap = () => page.touchscreen.tap(195, 300);
     await tap();
     assert.deepEqual(await ask(() => [window.workshop.state.idle.value, window.touches]), [
