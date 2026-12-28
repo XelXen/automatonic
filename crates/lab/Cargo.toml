@@ -1,0 +1,16 @@
+[package]
+name = "automatonic-lab"
+description = "Headless experiments: run worlds fast, survey ecosystems, measure speed."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "lab"
+path = "src/main.rs"
+
+[dependencies]
+automatonic-sim = { path = "../sim" }
+
+[lints]
+workspace = true

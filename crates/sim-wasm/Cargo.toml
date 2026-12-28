@@ -1,0 +1,15 @@
+[package]
+name = "automatonic-sim-wasm"
+description = "A thin C ABI around the simulation core, for the browser."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+automatonic-sim = { path = "../sim" }
+
+[lints]
+workspace = true
