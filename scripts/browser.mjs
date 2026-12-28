@@ -1,14 +1,24 @@
 // Opens the game in an installed Chrome or Edge, with a real GPU, for screenshots
 // and smoke tests. Uses its own throw-away server and profile.
 import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
+import { createServer, preview } from 'vite';
 
-export async function openGame({ width = 1600, height = 1000, ratio = 1, query = '' } = {}) {
-  const server = await createServer({
-    server: { port: 0, strictPort: false, hmr: false },
-    logLevel: 'error',
-  });
-  await server.listen();
+/** `built` serves the finished game from `dist` instead of the sources. */
+async function serve(built) {
+  const options = { port: 0, strictPort: false };
+  if (built) return preview({ preview: options, logLevel: 'error' });
+  const server = await createServer({ server: { ...options, hmr: false }, logLevel: 'error' });
+  return server.listen();
+}
+
+export async function openGame({
+  width = 1600,
+  height = 1000,
+  ratio = 1,
+  query = '',
+  built = false,
+} = {}) {
+  const server = await serve(built);
   const { port } = server.httpServer.address();
 
   let browser;

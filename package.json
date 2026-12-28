@@ -20,7 +20,7 @@
     "ui": "node scripts/ui.mjs",
     "taste": "node scripts/taste.mjs",
     "listen": "node scripts/listen.mjs",
-    "smoke": "node scripts/smoke.mjs",
+    "smoke": "npm run build && node scripts/smoke.mjs",
     "speed": "node scripts/speed.mjs",
     "stills": "node scripts/stills.mjs",
     "thumbs": "node scripts/thumbs.mjs"

@@ -1,4 +1,4 @@
-// Plays the game like a person would, with a real mouse in a real browser, and
+// Plays the finished game like a person would, with a real mouse in a real browser, and
 // complains when something does not react (about 45 seconds):
 //
 //   npm run smoke
@@ -8,13 +8,13 @@ import { openGame } from './browser.mjs';
 
 const FOLDER = 'out/smoke';
 mkdirSync(FOLDER, { recursive: true });
-const { page, problems, until, close } = await openGame({ width: 1440, height: 900 });
+const { page, problems, until, close } = await openGame({ width: 1440, height: 900, built: true });
 let failures = 0;
 
 /** Things that are easier to ask the game than to read off the screen. */
 const look = () =>
-  page.evaluate(async () => {
-    const state = await import('/src/game/state.ts');
+  page.evaluate(() => {
+    const { state } = window.workshop;
     const { snapshot, book } = window.automatonic;
     return {
       time: snapshot?.header[1] ?? 0,
@@ -68,9 +68,9 @@ const middle = async (locator) => {
 };
 /** Where a gene of the model stands on the screen. */
 const modelCell = (part) =>
-  page.evaluate(async (part) => {
-    const state = await import('/src/game/state.ts');
-    const { readBody } = await import('/src/game/genome.ts');
+  page.evaluate((part) => {
+    const { state } = window.workshop;
+    const { readBody } = window.workshop;
     const { core, easel } = window.automatonic;
     const cell = readBody(core.grow(state.sketch.value.genome)).find((c) => c.part === part);
     return cell && { x: easel.x + cell.x * easel.scale, y: easel.y - cell.y * easel.scale };
@@ -120,8 +120,8 @@ try {
     await drag({ x, y: tube.y + tube.height * 0.6 }, { x, y: tube.y + tube.height * 0.2 });
     await wait(400);
     assert.match((await look()).hash, /sun=\d+/);
-    const levels = await page.evaluate(async () => {
-      const state = await import('/src/game/state.ts');
+    const levels = await page.evaluate(() => {
+      const { state } = window.workshop;
       return state.levels.value[0];
     });
     assert.ok(levels > 0.85, `the sun is at ${levels}`);
@@ -211,7 +211,7 @@ try {
   await step('a drop from an older version begins again', async () => {
     const before = await look();
     await page.evaluate(async () => {
-      const { fromTable, keepOnTable } = await import('/src/game/drops.ts');
+      const { fromTable, keepOnTable } = window.workshop.drops;
       const game = window.automatonic;
       await game.save();
       const saved = await fromTable();
