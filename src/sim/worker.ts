@@ -56,7 +56,7 @@ function handle(request: Request) {
       return post({
         type: 'reply',
         reply: request.reply,
-        value: { ok, levels: core.levels() },
+        value: ok ? core.levels() : null,
       });
     }
     case 'level':

@@ -89,10 +89,10 @@ export class Simulation {
     this.send({ type: 'create', seed, levels, empty });
   }
 
-  /** Continue a saved world. `ok` is false when the save cannot be read. */
+  /** Go on with a saved world. Resolves to its ink levels, or null if it is unreadable. */
   load(data: Uint8Array) {
     this.restart();
-    return this.ask<{ ok: boolean; levels: Float32Array }>((reply) => ({
+    return this.ask<Float32Array | null>((reply) => ({
       type: 'load',
       data,
       reply,

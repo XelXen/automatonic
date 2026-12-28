@@ -274,14 +274,20 @@ export class Game {
     if (await this.load(saved)) state.left.value = await takeFromSill(id);
   }
 
-  /** Returns whether it could be read. */
+  /** Returns false if there is nothing left to go on with. */
   private async load(saved: SavedDrop): Promise<boolean> {
     const recipe = decode(saved.recipe);
-    if (!recipe || saved.format !== FORMAT) return false;
+    if (!recipe) return false;
     this.forget(recipe.seed, saved.name);
+    const levels = saved.format === FORMAT ? await this.sim.load(saved.data) : null;
+    if (!levels) {
+      // Written down by an older version of the game. What we can do is to sow the same
+      // seeds once more.
+      this.create(recipe, saved.name);
+      state.notify('This drop is from an older version of the game, so it begins again');
+      return true;
+    }
     this.began = saved.id;
-    const { ok, levels } = await this.sim.load(saved.data);
-    if (!ok) return false;
     for (const species of saved.species) this.book.all.set(species.id, species);
     this.history.memory = saved.chronicle;
     this.river.moments = saved.moments;
