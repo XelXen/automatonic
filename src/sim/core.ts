@@ -14,7 +14,7 @@ interface Exports {
   input(floats: number): number;
   output(): number;
   bytes(): number;
-  create(seed: number): void;
+  create(seed: number, empty: boolean): void;
   set_level(ink: number, level: number): void;
   levels(): number;
   tick(count: number): void;
@@ -70,10 +70,11 @@ export class Core {
     return new Float32Array(this.wasm.memory.buffer, this.wasm.output(), floats).slice();
   }
 
-  create(seed: number, levels: ArrayLike<number>) {
+  /** An empty drop has plankton, but nobody to eat it. */
+  create(seed: number, levels: ArrayLike<number>, empty = false) {
     if (levels.length !== INKS.length) throw new Error('a recipe needs one level per ink');
     this.send(levels);
-    this.wasm.create(seed);
+    this.wasm.create(seed, empty);
   }
 
   setLevel(ink: number, level: number) {

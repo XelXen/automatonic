@@ -346,7 +346,13 @@ impl World {
                 self.arrive(sort.founder, None);
             }
         }
-        for _ in 0..some(14.0) {
+        self.stock();
+    }
+
+    /// A first helping of plankton. Without `genesis`, that makes a drop that waits for
+    /// somebody to be put into it.
+    pub fn stock(&mut self) {
+        for _ in 0..(self.arena.area / 14.0).ceil() as usize {
             let at = self.arena.plankton_point(&self.rules, 0.0, &mut self.rng);
             self.add_plankton(at);
         }
@@ -482,7 +488,10 @@ impl World {
         let full: f32 = body.radius[..body.len].iter().map(|r| r * r).sum();
         let size = 0.8;
         let energy = full * STORE * 0.5;
-        let species = self.species.found(genome, &body, 0, self.tick);
+        let species = match self.species.recognise(genome, &body) {
+            Some(known) => known,
+            None => self.species.found(genome, &body, 0, self.tick),
+        };
         let id = self.species.get(species).id;
         let mut first = None;
         for i in 0..count {

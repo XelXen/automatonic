@@ -3,7 +3,7 @@ import type { GenomeData } from './core';
 import type { Packed } from './snapshot';
 
 export type Request =
-  | { type: 'create'; seed: number; levels: Float32Array }
+  | { type: 'create'; seed: number; levels: Float32Array; empty: boolean }
   | { type: 'load'; data: Uint8Array; reply: number }
   | { type: 'level'; ink: number; level: number }
   /** Run `ticks` ticks, but stop early after `budget` milliseconds, then report. */

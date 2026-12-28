@@ -12,6 +12,11 @@ test('a recipe survives being written down', () => {
   expect(inksOf(levelsOf(recipe.inks))).toEqual(recipe.inks);
 });
 
+test('an empty drop stays empty in a link', () => {
+  expect(encode({ seed: 5, inks: {}, empty: true })).toBe('seed=5&empty=1');
+  expect(decode('seed=5&empty=1')).toEqual({ seed: 5, inks: {}, empty: true });
+});
+
 test('nonsense in a link is ignored', () => {
   expect(decode('')).toBeNull();
   expect(decode('#about')).toBeNull();

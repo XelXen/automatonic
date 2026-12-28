@@ -60,16 +60,21 @@ pub extern "C" fn bytes() -> *const u8 {
     app().bytes.as_ptr()
 }
 
-/// Begin a new drop. `input` holds one level per ink.
+/// Begin a new drop. `input` holds one level per ink. An `empty` drop has plankton, but
+/// nobody to eat it.
 #[unsafe(no_mangle)]
-pub extern "C" fn create(seed: u32) {
+pub extern "C" fn create(seed: u32, empty: bool) {
     let app = app();
     let mut levels = DEFAULT_LEVELS;
     for (level, given) in levels.iter_mut().zip(&app.input) {
         *level = given.clamp(0.0, 1.0);
     }
     let mut world = World::new(seed as u64, levels);
-    world.genesis();
+    if empty {
+        world.stock();
+    } else {
+        world.genesis();
+    }
     app.world = Some(world);
 }
 

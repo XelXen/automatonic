@@ -123,6 +123,19 @@ impl Registry {
         }
     }
 
+    /// The living species that a newcomer obviously belongs to, if there is one.
+    pub fn recognise(&self, genome: &Genome, body: &Body) -> Option<u32> {
+        let looks = Signature::of(genome, body);
+        self.slots
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.count > 0)
+            .map(|(i, s)| (i as u32, looks.distance(&s.signature)))
+            .filter(|(_, d)| *d < THRESHOLD * 0.2)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    }
+
     /// Which species a child of `parent` belongs to, or `None` if it is a new one.
     pub fn classify(&self, genome: &Genome, body: &Body, parent: u32) -> Option<u32> {
         let mine = Signature::of(genome, body);
@@ -189,6 +202,19 @@ mod tests {
         let mut armed = g;
         armed.genes[1].part = Part::Jaw;
         assert_eq!(registry.classify(&armed, &armed.develop(), slot), None);
+    }
+
+    #[test]
+    fn a_second_family_of_the_same_kind_is_recognised() {
+        let mut rng = Rng::new(3);
+        let mut registry = Registry::new();
+        let sipper = Founder::Sipper.genome(&mut rng, 1.0, &RULES);
+        assert_eq!(registry.recognise(&sipper, &sipper.develop()), None);
+        let slot = registry.found(&sipper, &sipper.develop(), 0, 0);
+        registry.join(slot, 0);
+        assert_eq!(registry.recognise(&sipper, &sipper.develop()), Some(slot));
+        let snail = Founder::Snail.genome(&mut rng, 1.0, &RULES);
+        assert_eq!(registry.recognise(&snail, &snail.develop()), None);
     }
 
     #[test]

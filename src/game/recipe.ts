@@ -8,6 +8,8 @@ import { INKS, type InkKey } from '../sim/schema';
 export interface Recipe {
   seed: number;
   inks: Partial<Record<InkKey, number>>;
+  /** Nobody lives there until the player puts somebody in. */
+  empty?: boolean;
 }
 
 export const INK_KEYS = INKS.map((ink) => ink.key);
@@ -29,24 +31,25 @@ export function inksOf(levels: ArrayLike<number>): Recipe['inks'] {
   return inks;
 }
 
-export function encode({ seed, inks }: Recipe): string {
+export function encode({ seed, inks, empty }: Recipe): string {
   const changed = Object.entries(inks).map(([key, level]) => `${key}=${percent(level)}`);
-  return [`seed=${seed}`, ...changed].join('&');
+  return [`seed=${seed}`, ...(empty ? ['empty=1'] : []), ...changed].join('&');
 }
 
 /** Reads what `encode` writes, and shrugs off whatever it does not understand. */
 export function decode(text: string): Recipe | null {
   const params = new URLSearchParams(text.replace(/^#/, ''));
-  if (!params.has('seed')) return null;
-  const seed = Number.parseInt(params.get('seed')!, 10);
+  const seed = Number.parseInt(params.get('seed') ?? '', 10);
   if (!Number.isFinite(seed) || seed < 0) return null;
   const inks: Recipe['inks'] = {};
   for (const key of INK_KEYS) {
-    const value = params.get(key);
-    if (value === null || value.trim() === '' || !Number.isFinite(Number(value))) continue;
+    const value = params.get(key)?.trim();
+    if (!value || !Number.isFinite(Number(value))) continue;
     inks[key] = Math.min(100, Math.max(0, Math.round(Number(value)))) / 100;
   }
-  return { seed: seed % (MAX_SEED + 1), inks };
+  const recipe: Recipe = { seed: seed % (MAX_SEED + 1), inks };
+  if (params.get('empty') === '1') recipe.empty = true;
+  return recipe;
 }
 
 export function randomSeed() {

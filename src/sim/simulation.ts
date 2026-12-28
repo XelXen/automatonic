@@ -26,7 +26,7 @@ export class Simulation {
   /** Simulated seconds per real second, as measured. */
   measured = 0;
   private speed = 1;
-  /** Counts the worlds we have been in. */
+  /** Counts the worlds we have been in. Zero while there is none yet. */
   private world = 0;
   private worker: Worker;
   private waiting: Frame | null = null;
@@ -84,9 +84,9 @@ export class Simulation {
     this.speed = speed;
   }
 
-  create(seed: number, levels: Float32Array) {
+  create(seed: number, levels: Float32Array, empty = false) {
     this.restart();
-    this.send({ type: 'create', seed, levels });
+    this.send({ type: 'create', seed, levels, empty });
   }
 
   /** Continue a saved world. `ok` is false when the save cannot be read. */
@@ -135,6 +135,7 @@ export class Simulation {
 
   /** Let `dt` seconds of real time pass. */
   advance(dt: number) {
+    if (this.world === 0) return;
     const speed = this.speed;
     if (speed === 0) {
       if (this.waiting) this.play(this.waiting);

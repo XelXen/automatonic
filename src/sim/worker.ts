@@ -51,7 +51,7 @@ function step({ world, ticks, budget, spare }: Extract<Request, { type: 'step' }
 function handle(request: Request) {
   switch (request.type) {
     case 'create':
-      core.create(request.seed, request.levels);
+      core.create(request.seed, request.levels, request.empty);
       speciesSent = 0;
       return;
     case 'load': {
