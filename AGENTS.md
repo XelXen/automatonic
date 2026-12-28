@@ -100,7 +100,8 @@ Break one of these only on purpose, with a new decision record.
 - **Shape is the job, colour is the family** ([0009](docs/adr/0009-shape-and-colour.md)). Parts
   can be told apart by their outline alone.
 - **The interface only talks to `state.ts` and `Game`** ([0013](docs/adr/0013-signals.md)).
-- **Nothing leaves the machine.** No requests, no statistics, no fonts from elsewhere.
+- **Nothing leaves the machine.** No requests, no statistics, no fonts from elsewhere. The
+  finished game does not even say in whose folder it was built.
 - **Hardly any dependencies.** The core has none, the page has Preact, its signals and two
   fonts. If you add one, add its licence to `public/credits.txt`.
 

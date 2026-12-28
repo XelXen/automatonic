@@ -3,6 +3,8 @@
  * finds out about a world is only true in the game if both compute the same bits.
  */
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { promisify } from 'node:util';
 import { beforeAll, expect, test } from 'vitest';
 import { inksOf, levelsOf } from '../src/game/recipe';
@@ -34,6 +36,10 @@ test.concurrent.each(WORLDS)(
   },
   60_000,
 );
+
+test('the core does not tell whose computer it was built on', () => {
+  expect(readFileSync('src/sim/sim.wasm').includes(homedir())).toBe(false);
+});
 
 test('a saved world continues as if nothing had happened', async () => {
   const [a, b] = [await loadCore(), await loadCore()];
