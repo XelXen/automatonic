@@ -72,11 +72,10 @@ int fleshOf(int row, vec2 centre, vec2 heading, out vec2 low, out vec2 high) {
     vec4 b = cell(row, i, 1);
     at[i] = vec2(0.0);
     if (b.x <= 0.0) continue;
-    int packed = int(b.y + 0.5);
     at[i] = unrotate(place(row, i) - centre, heading);
-    float r = b.x * SKIN[packed & 15];
+    float r = b.x * SKIN[partOf(b.y)];
     if (r <= 0.0) continue;
-    int parent = packed >> 4;
+    int parent = parentOf(b.y);
     bits |= 1 << i;
     // Where cells meet, the flesh bulges a little.
     float reach = r * 1.2 + 0.12;
@@ -130,21 +129,19 @@ void main() {
     high += 2.0 / uPx;
   } else {
     vec4 b = cell(row, n, 1);
-    int packed = int(b.y + 0.5);
-    int part = packed & 15;
-    int parent = packed >> 4;
+    int part = partOf(b.y);
     anchor = place(row, n);
-    vec2 d = anchor - place(row, parent);
+    vec2 d = anchor - place(row, parentOf(b.y));
     if (n > 0 && dot(d, d) > 1e-6) outward = normalize(d);
     // Eyes and other round things keep to the body's own frame.
-    if (part == 0 || part == 6 || part == 12) outward = heading;
+    if (part == HEART || part == EYE || part == LAMP) outward = heading;
     float side = sign(unrotate(anchor - centre, heading).y + 1e-4);
     vMore.y = side;
     vExtra.z = b.w;
     vId = ivec3(row, part, 0);
     vPlace = vec4(bright, t7.z, b.x, b.z);
     vec3 extent = EXTENT[part];
-    if (part == 1) {
+    if (part == LEAF) {
       // Leaves are what most pixels go to, so they get no more room than they need.
       extent.z = mix(1.24, 0.90, b.w);
       float seed = look.w * 40.0 + float(n) * 3.7;

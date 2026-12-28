@@ -15,6 +15,7 @@ export const VITALS = 16;
 export const GROWN_FLOATS = 8;
 export const DRAW_STRIDE = 32;
 export const DRAW_BODY = 16;
+export const PART_BITS = 6;
 export const GENOME_FLOATS = 604;
 export const GENOME_HEADER = 12;
 export const GENE_FLOATS = 6;

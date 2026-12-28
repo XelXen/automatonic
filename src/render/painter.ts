@@ -17,7 +17,7 @@ import {
 } from '../sim/schema';
 import { CREATURE, HEADER, type Snapshot } from '../sim/snapshot';
 import { EFFECT_FLOATS, type Effects } from './effects';
-import { PART_REACH } from './extents';
+import { PART_REACH, partOf } from './extents';
 import { Figures, instanced } from './figures';
 import { createTexture, type Format, type GL, Program, Stream, Target, type Uniforms } from './gl';
 import { NOISE_SIZE, noiseTile } from './noise';
@@ -473,7 +473,7 @@ export function frame({ cells }: Snapshot) {
     [0, 0],
   ];
   for (let i = 0; i < MAX_CELLS * CELL_FLOATS; i += CELL_FLOATS) {
-    const reach = cells[i + 4]! * PART_REACH[cells[i + 5]! & 15]!;
+    const reach = cells[i + 4]! * PART_REACH[partOf(cells[i + 5]!)]!;
     if (reach === 0) continue;
     for (const axis of [0, 1]) {
       low[axis] = Math.min(low[axis]!, cells[i + 2 + axis]! - reach);

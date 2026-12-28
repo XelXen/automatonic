@@ -80,13 +80,12 @@ vec4 body() {
   for (int i = 0; vId.z >> i != 0; i++) {
     if ((vId.z >> i & 1) == 0) continue;
     vec4 b = cell(i, 1);
-    int packed = int(b.y + 0.5);
-    float r = b.x * SKIN[packed & 15];
+    float r = b.x * SKIN[partOf(b.y)];
     vec2 at = place(i);
     // Flesh spans from the parent to the cell, a little narrower on the way.
-    int from = packed >> 4;
+    int from = parentOf(b.y);
     vec4 pb = cell(from, 1);
-    vec3 parent = vec3(place(from), pb.x * SKIN[int(pb.y + 0.5) & 15]);
+    vec3 parent = vec3(place(from), pb.x * SKIN[partOf(pb.y)]);
     vec2 bone = at - parent.xy;
     float along = i == 0 ? 1.0 : saturate(dot(vAt.xy - parent.xy, bone) / max(dot(bone, bone), 1e-4));
     float girth = mix(min(parent.z, r) * 0.86, r, along * along);
@@ -541,27 +540,27 @@ void main() {
     vec2 at = vAt.xy;
     vec2 q = vAt.zw;
     switch (vId.y) {
-      case 0: c = heart(q, at); break;
-      case 1: c = leaf(q); break;
-      case 2: c = mouth(q); break;
-      case 3: c = jaw(q); break;
-      case 4: c = tail(q); break;
-      case 5: c = fin(q); break;
-      case 6: c = eye(at); break;
-      case 7: c = feeler(q); break;
-      case 8: c = pouch(q, at); break;
-      case 9: c = shell(q, at); break;
-      case 10: c = thorn(q); break;
-      case 11: c = venom(q); break;
-      case 12: c = lamp(q, at); break;
-      case 13: c = volt(q); break;
-      case 14: c = grip(q); break;
+      case HEART: c = heart(q, at); break;
+      case LEAF: c = leaf(q); break;
+      case MOUTH: c = mouth(q); break;
+      case JAW: c = jaw(q); break;
+      case TAIL: c = tail(q); break;
+      case FIN: c = fin(q); break;
+      case EYE: c = eye(at); break;
+      case FEELER: c = feeler(q); break;
+      case POUCH: c = pouch(q, at); break;
+      case SHELL: c = shell(q, at); break;
+      case THORN: c = thorn(q); break;
+      case VENOM: c = venom(q); break;
+      case LAMP: c = lamp(q, at); break;
+      case VOLT: c = volt(q); break;
+      case GRIP: c = grip(q); break;
       default: c = root(q); break;
     }
   }
   if (c.a + c.r + c.g + c.b <= 0.003) discard;
   // Light from the water, which lamps and hearts do not depend on.
-  float own = vId.y == 12 || vId.y == 13 || (vId.y == 0 && c.a < 0.01) ? 1.0 : 0.0;
+  float own = vId.y == LAMP || vId.y == VOLT || (vId.y == HEART && c.a < 0.01) ? 1.0 : 0.0;
   c.rgb *= mix(vLight, vec3(1.0), own * 0.8);
   outColour = almost(c * vMore.w);
 }

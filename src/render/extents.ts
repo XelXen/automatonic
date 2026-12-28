@@ -3,7 +3,7 @@
  * back, to the front, and sideways. The front points away from the body. The shader
  * sizes its quads with this and portraits are framed with it.
  */
-import { MAX_CELLS, PARTS } from '../sim/schema';
+import { MAX_CELLS, PART_BITS, PARTS } from '../sim/schema';
 
 type PartName = (typeof PARTS)[number]['name'];
 type Extent = readonly [back: number, front: number, side: number];
@@ -60,9 +60,17 @@ const table = (type: string, name: string, row: (part: PartName) => string) =>
 ${PARTS.map((part) => `  ${row(part.name)}`).join(',\n')}
 );`;
 
+const PART_MASK = (1 << PART_BITS) - 1;
+
+/** The part of a cell, out of the number that also holds its parent. */
+export const partOf = (kinship: number) => kinship & PART_MASK;
+
 /** What both stages of the creature shader know about parts. */
 export const PARTS_GLSL = [
   `const int MAX_CELLS = ${MAX_CELLS};`,
+  ...PARTS.map(({ name }, i) => `const int ${name.toUpperCase()} = ${i};`),
+  `int partOf(float kinship) { return int(kinship + 0.5) & ${PART_MASK}; }`,
+  `int parentOf(float kinship) { return int(kinship + 0.5) >> ${PART_BITS}; }`,
   table('vec3', 'EXTENT', (part) => `vec3(${EXTENTS[part].map((v) => v.toFixed(2)).join(', ')})`),
   table('float', 'SKIN', (part) => SKIN[part].toFixed(2)),
 ].join('\n');

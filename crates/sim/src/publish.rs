@@ -7,7 +7,7 @@
 
 use crate::arena::GRID;
 use crate::brain::Action;
-use crate::genome::{Genome, MAX_CELLS};
+use crate::genome::{Body, Genome, MAX_CELLS};
 use crate::math::clamp01;
 use crate::parts::{Layer, PART_COUNT, Part};
 use crate::species::{DIETS, Species};
@@ -25,6 +25,14 @@ pub const SPECIES_FLOATS: usize = 16 + PART_COUNT;
 pub const DRAW_STRIDE: u32 = 32;
 /// Cell number that stands for the whole body.
 pub const DRAW_BODY: u32 = 16;
+/// A cell tells in one number what it is and what it grows on: its part in this many bits,
+/// and its parent above them.
+pub const PART_BITS: u32 = 6;
+const _: () = assert!(PART_COUNT <= 1 << PART_BITS);
+
+fn kinship(body: &Body, i: usize) -> f32 {
+    (body.part[i] as u32 | (body.parent[i] as u32) << PART_BITS) as f32
+}
 
 /// What the painter needs to know about a body as a whole, as a sum of flags:
 /// 1 bites, 2 is a plant, 4 swims.
@@ -179,7 +187,7 @@ impl World {
                     self.cells.x[k],
                     self.cells.y[k],
                     if real { self.cells.r[k] } else { 0.0 },
-                    (body.part[i] as u8 as u32 + body.parent[i] as u32 * 16) as f32,
+                    kinship(body, i),
                     self.cells.hp[k],
                     body.tune[i],
                 ]);
@@ -373,7 +381,7 @@ pub fn portrait(genome: &Genome, beats: f32, out: &mut Snapshot) {
             x,
             y,
             if real { body.radius[i] } else { 0.0 },
-            (body.part[i] as u8 as u32 + body.parent[i] as u32 * 16) as f32,
+            kinship(&body, i),
             1.0,
             body.tune[i],
         ]);

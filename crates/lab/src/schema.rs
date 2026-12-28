@@ -43,6 +43,7 @@ pub fn generate() -> String {
         ("GROWN_FLOATS", GROWN_FLOATS),
         ("DRAW_STRIDE", DRAW_STRIDE as usize),
         ("DRAW_BODY", DRAW_BODY as usize),
+        ("PART_BITS", PART_BITS as usize),
         ("GENOME_FLOATS", GENOME_FLOATS),
         ("GENOME_HEADER", HEADER),
         ("GENE_FLOATS", GENE_FLOATS),
