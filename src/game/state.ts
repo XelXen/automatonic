@@ -6,6 +6,7 @@ import { computed, signal } from '@preact/signals';
 import type { Style } from '../render/painter';
 import type { Entry } from './chronicle';
 import type { Creature } from './creature';
+import type { DropCard } from './drops';
 import type { Genome } from './genome';
 import { USUAL } from './recipe';
 import type { Species } from './species';
@@ -80,6 +81,9 @@ export interface Sketch {
   picked: number;
   past: Genome[];
 }
+
+/** Drops that were left for another one. */
+export const left = signal<DropCard[]>([]);
 
 /** Creatures that the player wants to keep. */
 export const kept = signal<Kept[]>([]);

@@ -1,5 +1,6 @@
-/** Mouse, touch and keyboard on the picture itself. */
+/** Mouse, touch and keyboard on the picture itself, and links pasted into the address. */
 import type { Game } from './game';
+import { decode } from './recipe';
 import { hidden, hovered, panel, paused, shelf, sketch, sound, style, tool, tour } from './state';
 
 export const SPEEDS = [1, 4, 16, Number.POSITIVE_INFINITY] as const;
@@ -93,6 +94,11 @@ export function listen(game: Game) {
     { passive: false },
   );
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+
+  window.addEventListener('hashchange', () => {
+    const recipe = decode(location.hash);
+    if (recipe) game.create(recipe);
+  });
 
   window.addEventListener('keydown', (event) => {
     const typing =

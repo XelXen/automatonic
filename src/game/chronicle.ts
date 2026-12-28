@@ -34,88 +34,109 @@ function span(seconds: number) {
   return n === 1 ? 'a day' : `${n} days`;
 }
 
-export class Chronicle {
-  entries: Entry[] = [];
-  private told = new Set<number>();
-  private worried = new Set<number>();
-  private leader = 0;
-  private leaderSince = 0;
-  private milestone = 0;
-  private next = 1;
+/** Everything the chronicle knows, in one piece, to be put away and brought back. */
+export interface Memory {
+  entries: Entry[];
+  next: number;
+  /** Species that got into the book and are still alive. */
+  told: Set<number>;
+  worried: Set<number>;
+  leader: number;
+  leaderSince: number;
+  milestone: number;
+}
 
-  clear() {
-    this.entries = [];
-    this.told.clear();
-    this.worried.clear();
-    this.leader = 0;
-    this.leaderSince = 0;
-    this.milestone = 0;
+const blank = (): Memory => ({
+  entries: [],
+  next: 1,
+  told: new Set(),
+  worried: new Set(),
+  leader: 0,
+  leaderSince: 0,
+  milestone: 0,
+});
+
+export class Chronicle {
+  memory = blank();
+
+  get entries(): readonly Entry[] {
+    return this.memory.entries;
   }
 
-  /** After loading: do not announce those that are in the book already. */
-  catchUp(book: SpeciesBook) {
-    for (const { species } of this.entries) {
-      if (species && !book.all.get(species)?.extinct) this.told.add(species);
-    }
-    this.next = (this.entries.at(-1)?.id ?? 0) + 1;
+  clear() {
+    this.memory = blank();
   }
 
   write(time: number, topic: Topic, text: string, species = 0) {
-    this.entries.push({ id: this.next++, time, topic, text, species });
-    if (this.entries.length > MAX_ENTRIES) this.entries.shift();
+    const { entries } = this.memory;
+    entries.push({ id: this.memory.next++, time, topic, text, species });
+    if (entries.length > MAX_ENTRIES) entries.shift();
   }
 
   arrival(time: number, species: Species, count: number) {
-    this.told.add(species.id);
+    this.memory.told.add(species.id);
     const name = count === 1 ? species.name : plural(species.name);
     const text =
       count === 1 ? `${capital(article(name))} drifted in.` : `A family of ${name} drifted in.`;
     this.write(time, 'arrival', text, species.id);
   }
 
+  /** The first line. Whoever is there from the beginning needs no introduction. */
+  private open(time: number, book: SpeciesBook) {
+    const n = book.living.length;
+    for (const { id } of book.living) this.memory.told.add(id);
+    const text = n
+      ? `A drop lands on the paper, and ${n === 1 ? 'a single species' : `${n} species`} with it.`
+      : 'A drop of clear water. Nobody lives in it yet.';
+    this.write(time, 'record', text);
+  }
+
   /** Compare the book with what has been told so far. */
   observe(time: number, book: SpeciesBook) {
+    const { memory } = this;
+    const { told, worried } = memory;
+    if (memory.next === 1) this.open(time, book);
     for (const s of book.living) {
-      if (s.count >= NOTABLE && !this.told.has(s.id)) {
-        this.told.add(s.id);
+      if (s.count >= NOTABLE && !told.has(s.id)) {
+        told.add(s.id);
         const parent = book.all.get(s.parent);
         const from = parent ? ` have split from the ${plural(parent.name)}.` : ' have appeared.';
         this.write(time, 'split', `The ${plural(s.name)}${from}`, s.id);
       }
-      if (this.told.has(s.id) && s.peak >= 20 && s.count <= 2 && !this.worried.has(s.id)) {
-        this.worried.add(s.id);
+      if (told.has(s.id) && s.peak >= 20 && s.count <= 2 && !worried.has(s.id)) {
+        worried.add(s.id);
         const left = s.count === 1 ? `Only one ${s.name} is` : `Only two ${plural(s.name)} are`;
         this.write(time, 'peril', `${left} left.`, s.id);
       }
       // Recovered species may get into trouble again.
-      if (s.count > 12) this.worried.delete(s.id);
+      if (s.count > 12) worried.delete(s.id);
     }
-    for (const id of this.told) {
+    for (const id of told) {
       const s = book.all.get(id);
       if (s && !s.extinct) continue;
-      this.told.delete(id);
-      this.worried.delete(id);
+      told.delete(id);
+      worried.delete(id);
       if (!s || s.peak < NOTABLE) continue;
       const lasted = span(s.seen - s.born);
       this.write(time, 'end', `The last ${s.name} is gone. They lasted ${lasted}.`, id);
     }
 
     const first = book.living[0];
-    const old = book.all.get(this.leader);
-    if (first && first.id !== this.leader) {
+    const old = book.all.get(memory.leader);
+    if (first && first.id !== memory.leader) {
       const clear = !old || old.extinct || first.count > old.count * 1.25;
-      if (clear && time - this.leaderSince > 60 && first.count >= 15) {
-        if (this.leader) {
+      if (clear && time - memory.leaderSince > 60 && first.count >= 15) {
+        if (memory.leader) {
           this.write(time, 'record', `${plural(first.name)} are everywhere now.`, first.id);
         }
-        this.leader = first.id;
-        this.leaderSince = time;
+        memory.leader = first.id;
+        memory.leaderSince = time;
       }
     }
     const total = book.living.reduce((sum, s) => sum + s.count, 0);
     const reached = MILESTONES.filter((m) => total >= m).pop() ?? 0;
-    if (reached > this.milestone) {
-      this.milestone = reached;
+    if (reached > memory.milestone) {
+      memory.milestone = reached;
       if (reached >= 250) this.write(time, 'record', `The drop is home to ${reached} creatures.`);
     }
   }

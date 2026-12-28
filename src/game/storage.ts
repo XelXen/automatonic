@@ -42,3 +42,11 @@ export async function recall<T>(key: string): Promise<T | undefined> {
     return undefined;
   }
 }
+
+export async function lose(key: string): Promise<void> {
+  try {
+    await run('readwrite', (store) => store.delete(key));
+  } catch {
+    // Then it was never there.
+  }
+}

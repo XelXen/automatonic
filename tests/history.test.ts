@@ -39,7 +39,8 @@ test('the chronicle only mentions what amounts to something', () => {
     return chronicle.entries.slice(before).map((e) => e.topic);
   };
   book.clear(1);
-  expect(at(0, [1, 0, 8])).toEqual(['split']);
+  // Founders are not introduced one by one.
+  expect(at(0, [1, 0, 8])).toEqual(['record']);
   expect(at(10, [1, 0, 20], [2, 1, 1])).toEqual([]);
   expect(at(20, [1, 0, 20], [2, 1, 7])).toEqual(['split']);
   expect(chronicle.entries.at(-1)!.text).toContain(' have split from the ');
@@ -57,8 +58,7 @@ test('a loaded chronicle does not repeat itself', () => {
   const first = new Chronicle();
   first.observe(0, book);
   const second = new Chronicle();
-  second.entries = first.entries.slice();
-  second.catchUp(book);
+  second.memory = structuredClone(first.memory);
   second.observe(1, book);
   expect(second.entries).toEqual(first.entries);
 });

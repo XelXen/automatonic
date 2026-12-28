@@ -9,36 +9,44 @@ import { type Circle, Effects } from '../render/effects';
 import { Painter } from '../render/painter';
 import { Core } from '../sim/core';
 import type { Frame } from '../sim/protocol';
-import { CREATURE_FLOATS, EVENT_FLOATS, EVENTS, TICKS_PER_SECOND } from '../sim/schema';
+import {
+  CREATURE_FLOATS,
+  DAY_SECONDS,
+  EVENT_FLOATS,
+  EVENTS,
+  TICKS_PER_SECOND,
+} from '../sim/schema';
 import { Simulation } from '../sim/simulation';
 import { CREATURE, HEADER, pack, Snapshot } from '../sim/snapshot';
-import { Chronicle, type Entry } from './chronicle';
+import { Chronicle, dayOf } from './chronicle';
+import type { Dish } from './cookbook';
 import { mood, readCreature } from './creature';
 import { closeScale, Director } from './director';
+import {
+  FORMAT,
+  fromSill,
+  fromTable,
+  keepOnTable,
+  onSill,
+  putOnSill,
+  type SavedDrop,
+  snap,
+  takeFromSill,
+} from './drops';
 import type { Genome } from './genome';
 import { Portraits } from './portraits';
 import { decode, encode, inksOf, levelsOf, type Recipe, randomSeed } from './recipe';
-import { type Moment, River } from './river';
-import { type Species, SpeciesBook } from './species';
+import { River } from './river';
+import { SpeciesBook } from './species';
 import * as state from './state';
 import { keep, recall } from './storage';
 
 /** Seconds the drop needs to soak into the paper. */
 const INTRO = 4.2;
 const SAVE_EVERY = 20;
-const DROP = 'drop';
+/** Seconds a drop has to live before anybody would miss it. */
+const MISSED_AFTER = DAY_SECONDS / 2;
 const KEPT = 'kept';
-
-interface SavedDrop {
-  data: Uint8Array;
-  seed: number;
-  name: string;
-  empty: boolean;
-  species: Species[];
-  entries: Entry[];
-  moments: Moment[];
-  interval: number;
-}
 
 export type Observer = (snapshot: Snapshot, frame: Frame) => void;
 
@@ -67,6 +75,9 @@ export class Game {
   private slow = 0;
   private fresh = true;
   private address = 0;
+  /** When the drop on the table began, as milliseconds. Tells saved drops apart. */
+  private began = 0;
+  private thumbnail: Promise<Blob | null> = Promise.resolve(null);
   /** A creature that the player has just released, and what they called it. */
   private newborn: { id: number; name: string } | null = null;
   private exposures: ((picture: Blob | null) => void)[] = [];
@@ -134,10 +145,28 @@ export class Game {
 
   // ------------------------------------------------------------------------- worlds
 
+  /** Go on with the last drop, unless somebody opened a link to another one. */
+  async begin(first: Dish) {
+    const wanted = decode(location.hash);
+    const last = await fromTable();
+    void onSill().then((cards) => {
+      state.left.value = cards;
+    });
+    if (last) {
+      const ours = history.state?.ours || !wanted || encode(wanted) === last.recipe;
+      if (ours && (await this.load(last))) return;
+      if (last.day > 1) state.left.value = await putOnSill(last);
+    }
+    if (wanted) this.create(wanted);
+    else this.create(first, first.name);
+  }
+
   /** Begin a new drop. */
   create({ seed, inks, empty = false }: Recipe, name = '') {
+    void this.leave();
     const levels = levelsOf(inks);
     this.forget(seed, name);
+    this.began = Date.now();
     batch(() => {
       state.levels.value = levels;
       state.empty.value = empty;
@@ -176,6 +205,7 @@ export class Game {
       state.seed.value = seed;
       state.recipeName.value = name;
       state.living.value = [];
+      state.clock.value = { ...state.clock.value, time: 0 };
       state.highlighted.value = 0;
       this.follow(0);
     });
@@ -197,47 +227,70 @@ export class Game {
   private publishAddress() {
     clearTimeout(this.address);
     this.address = window.setTimeout(() => {
-      history.replaceState(null, '', `#${encode(this.recipe)}`);
+      history.replaceState({ ours: true }, '', `#${encode(this.recipe)}`);
     }, 250);
   }
 
-  async save() {
-    const { sim, book, history: chronicle, river } = this;
-    if (!this.snapshot) return;
-    this.lastSaved = this.time;
-    const saved: SavedDrop = {
-      data: await sim.save(),
-      seed: state.seed.value,
+  /** Everything about the drop on the table that has to be written down. */
+  private async pack(): Promise<SavedDrop> {
+    // The books are taken along at once, because somebody may be clearing the table.
+    const books = {
+      format: FORMAT,
+      id: this.began,
       name: state.recipeName.value,
-      empty: state.empty.value,
-      species: [...book.all.values()],
-      entries: chronicle.entries,
-      moments: river.moments,
-      interval: river.interval,
+      recipe: encode(this.recipe),
+      day: dayOf(state.clock.value.time),
+      creatures: state.population.value,
+      species: [...this.book.all.values()],
+      chronicle: this.history.memory,
+      moments: this.river.moments,
+      interval: this.river.interval,
     };
-    await keep(DROP, saved);
+    const [data, picture] = await Promise.all([this.sim.save(), this.thumbnail]);
+    return { ...books, data, picture };
   }
 
-  /** Pick up where the last visit ended. Returns whether there was anything. */
-  async resume(): Promise<boolean> {
-    const saved = await recall<SavedDrop>(DROP);
-    if (!saved) return false;
-    const wanted = decode(location.hash);
-    if (wanted && wanted.seed !== saved.seed) return false;
-    this.forget(saved.seed, saved.name);
+  async save() {
+    if (!this.snapshot) return;
+    this.lastSaved = this.time;
+    await keepOnTable(await this.pack());
+  }
+
+  /** Put the drop aside, if it has been around for long enough to be missed. */
+  private async leave() {
+    const { time } = state.clock.value;
+    if (!this.snapshot || time < MISSED_AFTER || !state.population.value) return;
+    this.picture(0);
+    this.thumbnail = snap(this.canvas);
+    state.left.value = await putOnSill(await this.pack());
+  }
+
+  /** Go on with a drop that was left. */
+  async comeBack(id: number) {
+    const saved = await fromSill(id);
+    if (!saved) return state.notify('That drop has dried up');
+    void this.leave();
+    if (await this.load(saved)) state.left.value = await takeFromSill(id);
+  }
+
+  /** Returns whether it could be read. */
+  private async load(saved: SavedDrop): Promise<boolean> {
+    const recipe = decode(saved.recipe);
+    if (!recipe || saved.format !== FORMAT) return false;
+    this.forget(recipe.seed, saved.name);
+    this.began = saved.id;
     const { ok, levels } = await this.sim.load(saved.data);
     if (!ok) return false;
     for (const species of saved.species) this.book.all.set(species.id, species);
-    this.history.entries = saved.entries;
-    this.history.catchUp(this.book);
+    this.history.memory = saved.chronicle;
     this.river.moments = saved.moments;
     this.river.interval = saved.interval;
     this.fresh = false;
     batch(() => {
       state.levels.value = levels;
-      state.empty.value = saved.empty;
-      state.chronicle.value = saved.entries;
-      state.heard.value = saved.entries.at(-1)?.id ?? 0;
+      state.empty.value = recipe.empty ?? false;
+      state.chronicle.value = saved.chronicle.entries.slice();
+      state.heard.value = saved.chronicle.next - 1;
     });
     this.publishAddress();
     return true;
@@ -524,7 +577,10 @@ export class Game {
     this.picture(dt);
     // The canvas only holds a picture until the browser has shown it.
     for (const resolve of this.exposures.splice(0)) this.canvas.toBlob(resolve, 'image/png');
-    if (this.time - this.lastSaved > SAVE_EVERY) void this.save();
+    if (this.time - this.lastSaved > SAVE_EVERY && !state.sketch.value) {
+      this.thumbnail = snap(this.canvas);
+      void this.save();
+    }
     requestAnimationFrame((next) => this.loop(next));
   }
 

@@ -54,12 +54,19 @@
   grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
   gap: 18px 16px;
 }
+.recipes h3 {
+  margin: 0 0 10px;
+  font-size: 22px;
+}
+.recipes .dishes + h3 {
+  margin-top: 26px;
+}
 .dishes button {
   display: block;
   width: 100%;
   text-align: left;
 }
-.dishes img {
+.dishes :is(img, .blank) {
   display: block;
   width: 100%;
   height: auto;
@@ -72,7 +79,7 @@
     transform 0.35s var(--spring),
     box-shadow 0.2s;
 }
-.dishes button:hover img {
+.dishes button:hover :is(img, .blank) {
   transform: rotate(-1.2deg) scale(1.045);
   box-shadow: 0 10px 22px -8px rgb(42 35 64 / 0.5);
 }

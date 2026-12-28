@@ -269,6 +269,8 @@ function Tools() {
           type="button"
           class="tool"
           aria-pressed={tool.value === name}
+          aria-label={label}
+          aria-description={about}
           data-tip={about}
           onClick={(event) => {
             tool.value = name;

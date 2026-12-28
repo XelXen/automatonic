@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Automatonic</title>
+  <defs>
+    <radialGradient id="water" cx=".46" cy=".4" r=".62">
+      <stop offset="0" stop-color="#eef3c4" />
+      <stop offset=".42" stop-color="#7fcbbd" />
+      <stop offset="1" stop-color="#1f5f8c" />
+    </radialGradient>
+  </defs>
+  <path
+    d="M33 4c9 0 15 5 21 11 6 7 7 14 6 22-1 9-6 15-13 19-8 5-17 5-25 1C13 53 6 46 4 37 2 27 6 18 13 11 19 6 25 4 33 4z"
+    fill="url(#water)" stroke="#2a2340" stroke-width="4" />
+  <g stroke="#2a2340" stroke-width="3.4">
+    <circle cx="21.500" cy="32" r="11" fill="#fffdf5" />
+    <circle cx="43" cy="32" r="11" fill="#fffdf5" />
+  </g>
+  <g fill="#2a2340">
+    <circle cx="24" cy="30" r="5.600" />
+    <circle cx="45.500" cy="30" r="5.600" />
+  </g>
+  <g fill="#fff">
+    <circle cx="26" cy="27.800" r="2" />
+    <circle cx="47.500" cy="27.800" r="2" />
+  </g>
+</svg>

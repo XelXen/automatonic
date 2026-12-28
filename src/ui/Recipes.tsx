@@ -1,6 +1,8 @@
+import { useEffect, useMemo } from 'preact/hooks';
 import { COOKBOOK, type Dish, surprise } from '../game/cookbook';
+import type { DropCard } from '../game/drops';
 import { inksOf } from '../game/recipe';
-import { levels, panel, recipeName } from '../game/state';
+import { left, levels, panel, recipeName } from '../game/state';
 import type { InkKey } from '../sim/schema';
 import { useGame } from './context';
 import { Icon } from './icons';
@@ -18,6 +20,19 @@ export function Recipes() {
   };
   return (
     <Sheet title="Recipes" class="recipes">
+      {left.value.length > 0 && (
+        <>
+          <h3>Where you left off</h3>
+          <ul class="dishes">
+            {left.value.map((card) => (
+              <li key={card.id}>
+                <LeftDrop {...card} />
+              </li>
+            ))}
+          </ul>
+          <h3>Fresh water</h3>
+        </>
+      )}
       <ul class="dishes">
         {COOKBOOK.map((dish) => (
           <li key={dish.name}>
@@ -63,6 +78,28 @@ export function Recipes() {
         </button>
       </footer>
     </Sheet>
+  );
+}
+
+/** A drop on the windowsill. */
+function LeftDrop({ id, name, day, creatures, picture }: DropCard) {
+  const game = useGame();
+  const url = useMemo(() => picture && URL.createObjectURL(picture), [picture]);
+  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void game.comeBack(id);
+        panel.value = null;
+      }}
+    >
+      {url ? <img src={url} alt="" width="320" height="200" /> : <i class="blank" />}
+      <b>{name || 'Somebody’s drop'}</b>
+      <span>
+        Day {day}, {creatures} creatures
+      </span>
+    </button>
   );
 }
 

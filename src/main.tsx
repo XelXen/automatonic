@@ -4,7 +4,6 @@ import { render } from 'preact';
 import { COOKBOOK } from './game/cookbook';
 import { Game } from './game/game';
 import { listen } from './game/input';
-import { decode } from './game/recipe';
 import { App } from './ui/App';
 
 const game = new Game(document.querySelector<HTMLCanvasElement>('#drop')!);
@@ -15,9 +14,4 @@ await game.start();
 render(<App game={game} />, document.querySelector('#app')!);
 listen(game);
 
-if (!(await game.resume())) {
-  const shared = decode(location.hash);
-  const first = COOKBOOK[0]!;
-  if (shared) game.create(shared);
-  else game.create(first, first.name);
-}
+await game.begin(COOKBOOK[0]!);
