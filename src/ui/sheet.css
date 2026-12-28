@@ -267,6 +267,12 @@ kbd {
   text-decoration-color: var(--red);
   text-underline-offset: 3px;
 }
+.credits summary {
+  margin: 26px 0 12px;
+  font: 400 22px var(--serif);
+  cursor: pointer;
+}
+
 @media (max-width: 599px), (max-width: 820px) and (min-height: 561px) {
   .sheet {
     padding: 16px 16px 20px;

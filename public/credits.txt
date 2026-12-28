@@ -33,7 +33,11 @@ Copyright (c) 2015-present Jason Miller
 @preact/signals and @preact/signals-core
 Copyright (c) 2022-present Preact Team
 
-All of them are licensed under the MIT License. See below.
+Tauri, which gives the desktop app its window
+Copyright (c) 2017 - Present Tauri Apps Contributors
+
+All of them are licensed under the MIT License. See below. The desktop app stands on the work
+of many more people. It brings a list of them, and shows it below this one.
 
 
 ----------------------------------------------------------------------------------------

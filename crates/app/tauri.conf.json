@@ -1,0 +1,74 @@
+{
+  "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Automatonic",
+  "mainBinaryName": "Automatonic",
+  "version": "../../package.json",
+  "identifier": "io.github.xelxen.automatonic",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build && node scripts/licences.mjs",
+    "devUrl": "http://localhost:5317",
+    "frontendDist": "../../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "create": false,
+        "title": "Automatonic",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 480,
+        "minHeight": 360,
+        "center": true,
+        "preventOverflow": true,
+        "theme": "Light",
+        "backgroundColor": "#f4ebda",
+        "titleBarStyle": "Transparent",
+        "hiddenTitle": true,
+        "browserAcceleratorKeys": false,
+        "generalAutofillEnabled": false
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'none'",
+        "script-src": "'self' 'wasm-unsafe-eval'",
+        "worker-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self'",
+        "img-src": "'self' blob: data:",
+        "connect-src": "'self' ipc: http://ipc.localhost"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "app", "dmg", "deb", "appimage"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "publisher": "XelXen",
+    "copyright": "Copyright 2026 XelXen",
+    "homepage": "https://github.com/XelXen/automatonic",
+    "category": "SimulationGame",
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "icons/installer-top.bmp",
+        "uninstallerHeaderImage": "icons/installer-top.bmp",
+        "sidebarImage": "icons/installer-side.bmp"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "13.3",
+      "signingIdentity": "-"
+    },
+    "shortDescription": "A drop of water that paints itself with life",
+    "longDescription": "A zero-player game: a drop of water full of creatures that eat, hunt, breed and evolve by themselves. Pour inks to change the rules of their world, draw your own creatures, and see who can make a living."
+  }
+}

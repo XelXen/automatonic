@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { shell } from '../game/shell';
 import { Sheet } from './Sheet';
 
 async function read(list: string) {
@@ -14,13 +15,22 @@ async function read(list: string) {
 
 /** Who made what, and what that allows. */
 export function Credits() {
-  const [text, setText] = useState('');
+  const [everywhere, setEverywhere] = useState('');
+  const [inTheApp, setInTheApp] = useState('');
   useEffect(() => {
-    void read('credits.txt').then(setText);
+    void read('credits.txt').then(setEverywhere);
+    // The desktop app contains more of other people's work than the page does.
+    if (shell) void read('licences.txt').then(setInTheApp);
   }, []);
   return (
     <Sheet title="Credits" class="credits">
-      <Text text={text} />
+      <Text text={everywhere} />
+      {inTheApp && (
+        <details>
+          <summary>And in the desktop app</summary>
+          <Text text={inTheApp} />
+        </details>
+      )}
     </Sheet>
   );
 }

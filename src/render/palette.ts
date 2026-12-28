@@ -30,6 +30,34 @@ export function hexToRgb(hex: string): Rgb {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+/** The paper by day, in the evening and at night, as in paper.frag. */
+export const PAPER = [
+  [0.962, 0.928, 0.862],
+  [0.69, 0.56, 0.64],
+  [0.098, 0.106, 0.212],
+] as const satisfies readonly Rgb[];
+
+/** The picture gets darker towards its edges. This is how much of its light is left there. */
+const EDGE = 0.935;
+
+/** The colour of the paper when it is this dark, for whatever begins where the picture ends. */
+export function paperAt(night: number): string {
+  const [day, evening, dark] = PAPER;
+  const fade = (from: number, to: number) => {
+    const t = Math.min(1, Math.max(0, (night - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+  };
+  const [dusk, dawn] = [fade(0, 0.5), fade(0.42, 1)];
+  const channels = day.map((c, i) => {
+    const sheet = c + (evening[i]! - c) * dusk;
+    const colour = sheet + (dark[i]! - sheet) * dawn;
+    return Math.round(colour * EDGE * 255)
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
+}
+
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const toGamma = (c: number) => {
   const v = Math.min(1, Math.max(0, c));

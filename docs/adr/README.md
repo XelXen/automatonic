@@ -23,6 +23,7 @@ add a new one, and mark the old one as replaced.
 | 0015 | [The music is the census](0015-music.md)                                            |
 | 0016 | [Pixels go where the ink is sharp](0016-pixels.md)                                  |
 | 0017 | [One desk, three layouts, and one row of vials](0017-layouts.md)                    |
+| 0018 | [The desktop app is the same page in a thin shell](0018-desktop-app.md)             |
 
 ## Writing one
 

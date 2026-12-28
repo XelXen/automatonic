@@ -9,6 +9,9 @@
   },
   "scripts": {
     "dev": "node scripts/build-wasm.mjs && vite",
+    "app": "tauri dev",
+    "app:build": "node scripts/app.mjs",
+    "app:check": "node scripts/app-check.mjs",
     "build": "node scripts/build-wasm.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "wasm": "node scripts/build-wasm.mjs",

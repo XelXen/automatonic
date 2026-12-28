@@ -2,6 +2,7 @@
 import type { Game } from './game';
 import { decode } from './recipe';
 import { fillScreen, watchScreen } from './screen';
+import { shell } from './shell';
 import {
   hidden,
   hovered,
@@ -109,7 +110,11 @@ export function listen(game: Game) {
     },
     { passive: false },
   );
-  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  // The menu of the browser is of no use on a drop, and has no place at all in the app.
+  const place = shell ? window : canvas;
+  place.addEventListener('contextmenu', (event) => {
+    if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+  });
   watchScreen();
 
   window.addEventListener('hashchange', () => {
@@ -156,9 +161,12 @@ export function listen(game: Game) {
         else if (panel.value) panel.value = null;
         else if (shelf.value) shelf.value = null;
         else if (tool.value !== 'look') tool.value = 'look';
-        else game.follow(0);
+        else if (game.following) game.follow(0);
+        // Browsers do this by themselves.
+        else if (shell) void fillScreen(false);
       },
     };
+    if (shell) keys.f11 = () => void fillScreen();
     const arrows: Record<string, [number, number]> = {
       arrowleft: [step, 0],
       arrowright: [-step, 0],

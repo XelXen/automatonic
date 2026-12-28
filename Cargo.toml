@@ -1,10 +1,14 @@
 [workspace]
-resolver = "2"
-members = ["crates/sim", "crates/sim-wasm", "crates/lab"]
+# The third one only takes crates that `rust-version` can compile.
+resolver = "3"
+members = ["crates/sim", "crates/sim-wasm", "crates/lab", "crates/app"]
+# The desktop app brings hundreds of crates along. Only those who ask for it get them.
+default-members = ["crates/sim", "crates/sim-wasm", "crates/lab"]
 
 # The version of the game is in package.json, and nowhere else.
 [workspace.package]
 edition = "2024"
+rust-version = "1.96"
 publish = false
 
 [workspace.lints.clippy]

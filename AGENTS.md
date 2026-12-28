@@ -18,13 +18,16 @@ themselves. Players only mix the inks that decide what the world is like.
 The world is a deterministic simulation in Rust without dependencies. The game runs it as
 WebAssembly in a worker; the lab runs the same code natively for experiments. The page asks
 the worker for frames, hands them to its own WebGL 2 painter, and lays a small Preact
-interface on top. There is no server and no network traffic: `dist/` is plain files.
+interface on top. There is no server and no network traffic: `dist/` is plain files. The
+desktop app is that same page in a window of its own, made with Tauri.
 
 ## Getting started
 
 You need Node 22 or newer and Rust from [rustup.rs](https://rustup.rs) (rustup reads
 `rust-toolchain.toml` and gets the rest by itself). Tools that look at the game open the
-Chrome or Edge that is installed.
+Chrome or Edge that is installed. The desktop app also needs
+[what Tauri needs](https://tauri.app/start/prerequisites/): on Windows the C++ build tools, on
+Linux WebKitGTK.
 
 ```sh
 npm install
@@ -32,6 +35,8 @@ npm run dev       # builds the core, then http://localhost:5317
 npm run wasm      # rebuilds the core after a change in crates/
 npm run build     # the finished game, in dist/
 npm run preview   # serves dist/ at http://localhost:5318
+npm run app       # the desktop app, showing the page from `dev`
+npm run app:build # its installer for this system, in out/app
 cargo lab         # lists the experiments
 ```
 
@@ -53,15 +58,22 @@ crates/sim            the world. Deterministic, no dependencies
   src/save.rs           the whole world as bytes, and back
 crates/sim-wasm       a thin C interface around it, for the browser
 crates/lab            experiments without a picture
+crates/app            the desktop app
+  src/main.rs           the window: opens, comes forward, and waits for the last save
+  src/shell.js          what the page gets to know about it, as `window.shell`
+  src/check.rs          `--check`: the app proves that it works
+  tauri.conf.json       everything about windows, rights and installers
 
 src/sim               worker, frames, and schema.ts, which is generated
 src/render            the painter: WebGL 2, shaders, camera, pigments
 src/game              recipes, names, chronicle, saves, camera operator, input
+  shell.ts              where the game is: in a tab, in the app, or a guest
 src/audio             the music, which is the census
 src/ui                shelf, vials, cards, sheets, sketchbook
 scripts               tools that look at the game, listen to it, and time it
 tests                 tests of the web side
 public                recipe pictures (`npm run thumbs`), icon, credits
+.github/workflows     checks for every push
 ```
 
 Every file starts with a sentence that says what it is for.
@@ -100,10 +112,13 @@ Break one of these only on purpose, with a new decision record.
 - **Shape is the job, colour is the family** ([0009](docs/adr/0009-shape-and-colour.md)). Parts
   can be told apart by their outline alone.
 - **The interface only talks to `state.ts` and `Game`** ([0013](docs/adr/0013-signals.md)).
-- **Nothing leaves the machine.** No requests, no statistics, no fonts from elsewhere. The
-  finished game does not even say in whose folder it was built.
+- **The page never hears about Tauri** ([0018](docs/adr/0018-desktop-app.md)). It has to run
+  everywhere, and asks `src/game/shell.ts` where it is.
+- **Nothing leaves the machine.** No requests, no statistics, no fonts from elsewhere, no
+  updater in the app. The finished game does not even say in whose folder it was built.
 - **Hardly any dependencies.** The core has none, the page has Preact, its signals and two
-  fonts. If you add one, add its licence to `public/credits.txt`.
+  fonts. If you add one, add its licence to `public/credits.txt`. Only `crates/app` stands on
+  many more, and `scripts/licences.mjs` collects what they ask for.
 
 And a matter of taste: the game speaks in short, plain, slightly dry sentences. "Hurt, and
 getting out of here", not "Fleeing (HP 34 %)".
@@ -114,7 +129,7 @@ getting out of here", not "Fleeing (HP 34 %)".
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------ | --------- |
 | `npm run check`                                                    | always: formatting, lint, types                                                | 3 s       |
 | `npm test`                                                         | always                                                                         | 10 s      |
-| `cargo test`                                                       | something in `crates/` changed                                                 | 30 s      |
+| `cargo test`                                                       | something in `crates/` changed                                                 | 20 s      |
 | `cargo clippy --all-targets`                                       | something in `crates/` changed                                                 | 10 s      |
 | `cargo fmt`                                                        | something in `crates/` changed                                                 | 1 s       |
 | `npm run smoke`                                                    | people will play this version                                                  | 40 s      |
@@ -122,6 +137,10 @@ getting out of here", not "Fleeing (HP 34 %)".
 | `npm run stills -- before`, later `npm run stills -- after before` | a shader changed, and the picture should not                                   | 12 s each |
 | `npm run speed`                                                    | the painter or the core changed                                                | 1 minute  |
 | `cargo lab survey 40 11`                                           | a rule or a number changed                                                     | 1 minute  |
+| `npm run app:build`, then the next three                           | something in `crates/app` or `src/game/shell.ts` changed                       | 2 minutes |
+| `npm run app:check`                                                | the app was built. Look at the picture, too                                    | 15 s      |
+| `cargo clippy -p automatonic-app --all-targets`                    | the app was built                                                              | 20 s      |
+| `cargo test -p automatonic-app`                                    | the app was built                                                              | 20 s      |
 
 `npm run fix` repairs most of what `check` complains about. CI runs the first five and the
 build.
@@ -209,6 +228,17 @@ Phones have notches, and `.app` ends where they begin. So measure with `--wide` 
 from `base.css` instead of `100vw` and `100dvh`, and look at the result with
 `npm run ui -- out/ui size=393x852 ratio=2 notch=59,0,34,0`.
 
+### Changing the desktop app
+
+What only the app can do goes through four steps: a command in `crates/app/src`, its name in
+`generate_handler!` in `main.rs`, a function in `shell.js`, and a line in `Shell` in
+`src/game/shell.ts`. The page asks `if (shell)`, and has something else to offer if not.
+
+`npm run app` reloads the page as you save, and rebuilds the shell when Rust files change. The
+rights of the page stand in the content security policy in `tauri.conf.json`; they are as few
+as possible. `npm run icons` makes all icons out of `crates/app/icons/icon.svg`, and the
+pictures in the installer.
+
 ## Looking at it
 
 | Command                                                    | Makes                                          |
@@ -220,6 +250,7 @@ from `base.css` instead of `100vw` and `100dvh`, and look at the result with
 | `npm run taste -- 3 11`                                    | how every recipe turns out                     |
 | `npm run thumbs`                                           | the pictures in the recipe book                |
 | `npm run postcards`                                        | the pictures in the README                     |
+| `npm run icons`                                            | the icons of the app, and its installer        |
 | `cargo lab watch 6 20 night=1`                             | one world, minute by minute                    |
 | `cargo lab fates 6 12`                                     | who dies of what                               |
 | `cargo lab bench`                                          | ticks per second, and where the time goes      |
@@ -229,8 +260,11 @@ Every script explains itself in its first lines. A day has 4,500 ticks and start
 
 ## Good to know
 
-- On Windows a running `lab.exe` cannot be replaced. Let experiments finish before you
-  change the core.
+- On Windows a running `lab.exe` cannot be replaced, and neither can a running app. Let
+  experiments finish before you change the core.
+- On Windows, tools for browsers can drive the finished app. Start it with
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`, and with a new folder in
+  `WEBVIEW2_USER_DATA_FOLDER` if it should not touch your drop.
 - Browsers slow down pages that nobody can see. Never judge speed or smoothness in one.
 - Most laptops run browsers on the integrated graphics chip. It gets several times slower
   when one draw call mixes opaque pixels with others, which is why shaders end in
@@ -260,8 +294,8 @@ Every script explains itself in its first lines. A day has 4,500 ticks and start
 
 It is complete and playable. What has not been done:
 
-- It has only been played in Chromium (Chrome, and the browser in the Claude app), on
-  Windows, with Intel graphics. Firefox, Safari and real phones should work, but nobody has
+- People have only played it on Windows, in Chromium and in the app. On macOS and Linux nobody
+  but `--check` has seen the app. Firefox, Safari and real phones should work, but nobody has
   tried.
 - The music was composed by looking at its loudness and its spectrum. Somebody with ears
   should have a say.

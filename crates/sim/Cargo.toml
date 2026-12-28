@@ -2,6 +2,7 @@
 name = "automatonic-sim"
 description = "The Automatonic simulation core: deterministic, dependency-free, headless."
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 
 [lints]

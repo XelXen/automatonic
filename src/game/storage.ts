@@ -20,7 +20,8 @@ async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) =>
   return new Promise<T>((resolve, reject) => {
     const transaction = db.transaction(STORE, mode);
     const request = work(transaction.objectStore(STORE));
-    // Not a moment earlier: a full disk shows only now.
+    // Not a moment earlier, because the desktop app may end right after its last save. And a
+    // full disk shows only now.
     transaction.oncomplete = () => resolve(request.result);
     transaction.onabort = () => reject(transaction.error);
   });

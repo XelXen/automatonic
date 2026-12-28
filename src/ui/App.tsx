@@ -1,9 +1,11 @@
 import './base.css';
-import { useSignalEffect } from '@preact/signals';
+import { computed, useSignalEffect } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import type { Game } from '../game/game';
+import { shell } from '../game/shell';
 import {
   begun,
+  clock,
   dark,
   hidden,
   idle,
@@ -19,6 +21,7 @@ import {
   trouble,
   welcome,
 } from '../game/state';
+import { paperAt } from '../render/palette';
 import { About } from './About';
 import { IconButton } from './Button';
 import { Census } from './Census';
@@ -47,8 +50,14 @@ const CARD = {
   low: { above: 0, right: 388 },
 };
 
+/** The sketchbook always lies in the sun. */
+const paper = computed(() => paperAt(sketch.value ? 0 : clock.value.night));
+
 export function App({ game }: { game: Game }) {
   useIdle();
+  useSignalEffect(() => {
+    void shell?.matchPaper(paper.value);
+  });
   useSignalEffect(() => {
     const quiet = hidden.value || idle.value;
     const fit = layout.value;

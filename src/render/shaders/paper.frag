@@ -21,7 +21,8 @@ vec4 pinned(vec2 p, float size) {
 }
 
 vec3 paper(vec4 grain, vec4 clouds) {
-  // Halfway between cream and indigo lies grey, so evenings go by way of rose.
+  // Halfway between cream and indigo lies grey, so evenings go by way of rose. The title
+  // bar of the app does the same with `paperAt` in palette.ts.
   vec3 sheet = mix(vec3(0.962, 0.928, 0.862), vec3(0.690, 0.560, 0.640), smoothstep(0.0, 0.5, uNight));
   sheet = mix(sheet, vec3(0.098, 0.106, 0.212), smoothstep(0.42, 1.0, uNight));
   return sheet * (1.0 + (grain.a - 0.5) * 0.075 + (clouds.r - 0.5) * 0.035);

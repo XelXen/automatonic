@@ -3,6 +3,7 @@ node_modules/
 target/
 dist/
 *.wasm
+/crates/app/gen/
 
 # local tooling
 .vite/
