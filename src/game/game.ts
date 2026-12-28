@@ -7,6 +7,7 @@ import { batch } from '@preact/signals';
 import { Camera, type Insets } from '../render/camera';
 import { type Circle, Effects } from '../render/effects';
 import { Painter } from '../render/painter';
+import { Sharpness } from '../render/sharpness';
 import { Core } from '../sim/core';
 import type { Frame } from '../sim/protocol';
 import {
@@ -58,6 +59,7 @@ export class Game {
   readonly river = new River();
   readonly painter: Painter;
   readonly director = new Director(this.camera);
+  private readonly sharpness = new Sharpness();
   sim!: Simulation;
   /** A core of our own, for growing and drawing genomes outside the world. */
   core!: Core;
@@ -72,7 +74,6 @@ export class Game {
   private lastTold = 0;
   private lastSaved = 0;
   private lastTouch = 0;
-  private slow = 0;
   private fresh = true;
   private address = 0;
   /** When the drop on the table began, as milliseconds. Tells saved drops apart. */
@@ -586,13 +587,13 @@ export class Game {
 
   /** Slow machines get a softer picture instead of a stuttering one. */
   private adapt(elapsed: number) {
-    if (elapsed > 0.25) return;
-    this.slow += elapsed > 1 / 45 ? elapsed : -elapsed * 1.5;
-    this.slow = Math.max(0, this.slow);
-    if (this.slow > 1.2 && this.painter.quality > 0.5) {
-      this.painter.quality = Math.max(0.5, this.painter.quality * 0.84);
-      this.slow = 0;
-    }
+    // Art pixels are so big that there are never too many of them.
+    if (state.style.value === 'pixel') return;
+    const most = this.canvas.width * this.canvas.height;
+    this.sharpness.pixels = state.pixels.value;
+    this.sharpness.observe(elapsed, most);
+    state.pixels.value = this.sharpness.pixels;
+    this.painter.quality = this.sharpness.quality(most);
   }
 
   private picture(dt: number) {

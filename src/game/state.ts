@@ -4,6 +4,7 @@
  */
 import { computed, signal } from '@preact/signals';
 import type { Style } from '../render/painter';
+import { USUAL_PIXELS } from '../render/sharpness';
 import type { Entry } from './chronicle';
 import type { Creature } from './creature';
 import type { DropCard } from './drops';
@@ -53,6 +54,8 @@ export const cargo = signal<{ genome: Genome; name: string } | null>(null);
 export const panel = signal<Panel | null>(null);
 export const shelf = signal<string | null>(null);
 export const style = signal<Style>('painted');
+/** How many pixels this machine can paint in time, as far as we have found out. */
+export const pixels = signal(USUAL_PIXELS);
 export const sound = signal(true);
 /** The window is so narrow that things have to stand below each other. */
 export const narrow = signal(false);
