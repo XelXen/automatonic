@@ -26,7 +26,7 @@ macro_rules! inks {
 inks! {
     // Sky
     Sun        "sun"        0.55 "How bright the light is.";
-    SunSize    "sunSize"    0.45 "How much of the water is lit.";
+    SunSize    "sunSize"    0.36 "How much of the water is lit.";
     SunDrift   "sunDrift"   0.00 "The light wanders around the water.";
     Night      "night"      0.40 "How dark the nights get.";
     Winter     "winter"     0.00 "How hard the winters are.";

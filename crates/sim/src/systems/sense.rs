@@ -262,6 +262,10 @@ impl World {
                 let taste = lerp(1.0, 0.3, mine.crush);
                 view.prey.offer(dx, dy, near * theirs.appeal * taste);
             }
+            // A leech looks for somebody big enough to carry it.
+            if mine.grip > 0.0 && me.hold.id == 0 && theirs.mass > mine.mass * 0.7 {
+                view.prey.offer(dx, dy, near * theirs.appeal);
+            }
             if mine.mouth > 0.0 && theirs.ripe > 0.1 {
                 view.food.offer(dx, dy, near * mine.taste * (0.3 + 0.7 * theirs.ripe));
             }

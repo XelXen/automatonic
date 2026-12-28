@@ -212,7 +212,7 @@ impl World {
                     self.creatures[sa].kills += 1;
                     self.species.slots[self.creatures[sa].species as usize].kills += 1;
                 }
-                self.suffer_for_it(sa, a, &theirs, 1.0);
+                self.suffer_for_it(sa, a, &theirs, 1.0, DT);
                 if (self.tick + a as u64).is_multiple_of(9) {
                     let at = (self.cells.x[b], self.cells.y[b]);
                     let (ia, ib) = (self.creatures[sa].id, self.creatures[sb].id);
@@ -231,7 +231,7 @@ impl World {
                 let gain = wound.energy * GRAZE_YIELD * mine.herbivore;
                 self.ledger.heat += (wound.energy - gain) as f64;
                 self.nourish(sa, Diet::Leaves, gain);
-                self.suffer_for_it(sa, a, &theirs, 0.6);
+                self.suffer_for_it(sa, a, &theirs, 0.6, DT);
                 if (self.tick + a as u64).is_multiple_of(14) {
                     let at = (self.cells.x[b], self.cells.y[b]);
                     let id = self.creatures[sa].id;
@@ -263,13 +263,21 @@ impl World {
         }
     }
 
-    /// What it costs to put your mouth on a body with thorns or venom.
-    fn suffer_for_it(&mut self, slot: usize, k: usize, victim: &Form, share: f32) {
+    /// What it costs to spend `dt` with your mouth on a body with thorns or venom.
+    pub(crate) fn suffer_for_it(
+        &mut self,
+        slot: usize,
+        k: usize,
+        victim: &Form,
+        share: f32,
+        dt: f32,
+    ) {
         let me = &mut self.creatures[slot];
         me.chew = 1.0;
-        me.poison = (me.poison + victim.venom * VENOM_DOSE * share * DT).min(4.0);
+        me.poison = (me.poison + victim.venom * VENOM_DOSE * share * dt).min(4.0);
         if victim.thorns > 0.0 {
-            self.sting(slot, k, victim.thorns * THORN_DAMAGE * share * DT);
+            let through = share * (1.0 - me.form.armour);
+            self.sting(slot, k, victim.thorns * THORN_DAMAGE * through * dt);
         }
     }
 

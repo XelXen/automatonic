@@ -199,9 +199,9 @@ impl Founder {
             }
             Founder::Urchin => {
                 s.add_tuned(0, Mouth, false, 0.0, 1.0, 0.95);
-                s.add(0, Thorn, true, 0.95, 1.15);
-                s.add(0, Thorn, true, 1.75, 1.25);
-                s.add(0, Thorn, true, 2.6, 1.15);
+                s.add(0, Thorn, true, 0.95, 0.9);
+                s.add(0, Thorn, true, 1.75, 1.0);
+                s.add(0, Thorn, true, 2.6, 0.9);
                 s.add_tuned(0, Feeler, true, 0.5, 1.1, 0.4);
                 s.add(0, Tail, false, PI, 1.2);
                 s.hue(0.84, 0.08);

@@ -65,6 +65,9 @@ pub const SHADING: f32 = 6.0;
 pub const DRAW: f32 = 0.05;
 /// Energy per second and root area on rich ground.
 pub const UPTAKE: f32 = 0.62;
+/// Share of what roots draw that is any use. The rest of the mud is only used up,
+/// which is what keeps mushrooms from carpeting the floor.
+pub const MUD_YIELD: f32 = 0.35;
 /// The dead fall apart into chunks of at least this much energy.
 pub const CHUNK: f32 = 3.5;
 /// Smaller pieces than this dissolve. They would only distract the hungry.
@@ -88,4 +91,6 @@ pub const POISON_BURN: f32 = 0.55;
 pub const SHOCK_REACH: f32 = 3.6;
 pub const SHOCK_STUN: f32 = 1.6;
 pub const SHOCK_COST: f32 = 0.25;
-pub const SIPHON: f32 = 1.1;
+/// Energy per second a grip of unit size draws, and the share that is any use.
+pub const SIPHON: f32 = 1.9;
+pub const SAP_YIELD: f32 = 0.85;

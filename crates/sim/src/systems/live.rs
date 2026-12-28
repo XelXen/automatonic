@@ -176,9 +176,10 @@ impl World {
             // Whoever lives in the light has no gut for mud.
             let muddy = knack(form.root / (form.root + form.leaf));
             let want = UPTAKE * form.root * muddy * soil / (soil + 1.2) * dt;
-            let taken = want.min(soil * h2 * SOIL_ENERGY * 0.2);
+            let taken = (want / MUD_YIELD).min(soil * h2 * SOIL_ENERGY * 0.2);
             self.arena.nutrient[node] -= taken / (h2 * SOIL_ENERGY);
-            self.nourish(slot, Diet::Soil, taken);
+            self.ledger.heat += (taken * (1.0 - MUD_YIELD)) as f64;
+            self.nourish(slot, Diet::Soil, taken * MUD_YIELD);
         }
         if form.jaw > 0.0 {
             self.arena.scent[SCENT_DANGER][node] += 0.12 * form.jaw;
@@ -186,10 +187,17 @@ impl World {
         let hold = self.creatures[slot].hold;
         if hold.id != 0 && self.creatures[hold.target as usize].id == hold.id {
             let host = &mut self.creatures[hold.target as usize];
-            let sip = (SIPHON * form.grip * dt).min(host.energy.max(0.0) * 0.1);
+            let skin = host.form;
+            let sip =
+                (SIPHON * form.grip * (1.0 - skin.armour) * dt).min(host.energy.max(0.0) * 0.1);
             host.energy -= sip;
             host.pain = host.pain.max(0.4);
-            self.nourish(slot, Diet::Siphon, sip);
+            // Sap is thin, and nothing for a body that also has leaves or jaws to feed.
+            let thirst = knack(form.grip / (form.grip + form.leaf + form.jaw + form.mouth));
+            let gain = sip * SAP_YIELD * thirst;
+            self.ledger.heat += (sip - gain) as f64;
+            self.nourish(slot, Diet::Siphon, gain);
+            self.suffer_for_it(slot, slot * MAX_CELLS + hold.cell as usize, &skin, 0.25, dt);
         }
     }
 
