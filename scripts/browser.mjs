@@ -99,6 +99,12 @@ export async function openGame({
   let stage = page;
   if (guest) {
     await page.addInitScript(refuse);
+    // Some web servers have never heard of WebAssembly.
+    await page.route('**/*.wasm', async (route) => {
+      const response = await route.fetch();
+      const headers = { ...response.headers(), 'content-type': 'application/octet-stream' };
+      await route.fulfill({ response, headers });
+    });
     await page.setContent(
       `<iframe src="${address}" sandbox="allow-scripts allow-same-origin"
          style="position: fixed; inset: 0; width: 100%; height: 100%; border: 0"></iframe>`,

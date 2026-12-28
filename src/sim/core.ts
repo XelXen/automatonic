@@ -50,14 +50,20 @@ export const SECTION_COUNT = SECTIONS.length;
 /** A genome in its flat form, as the core reads and writes it. */
 export type GenomeData = Float32Array;
 
+/** Compiles while it downloads, unless the web server does not know what a .wasm file is. */
+async function download() {
+  const response = await fetch(wasmUrl);
+  const known = response.headers.get('Content-Type')?.startsWith('application/wasm');
+  return known
+    ? WebAssembly.instantiateStreaming(response)
+    : WebAssembly.instantiate(await response.arrayBuffer());
+}
+
 export class Core {
   private constructor(private readonly wasm: Exports) {}
 
-  static async load(source: Response | Promise<Response> | BufferSource = fetch(wasmUrl)) {
-    const { instance } =
-      source instanceof Response || source instanceof Promise
-        ? await WebAssembly.instantiateStreaming(source)
-        : await WebAssembly.instantiate(source);
+  static async load(bytes?: BufferSource) {
+    const { instance } = bytes ? await WebAssembly.instantiate(bytes) : await download();
     return new Core(instance.exports as unknown as Exports);
   }
 
