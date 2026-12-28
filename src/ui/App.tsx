@@ -123,14 +123,14 @@ function useIdle() {
       if (idle.value) idle.value = false;
     };
     const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin'] as const;
-    for (const name of events) addEventListener(name, stir, { passive: true });
+    for (const name of events) window.addEventListener(name, stir, { passive: true });
     const timer = setInterval(() => {
       const reading = panel.value || welcome.value || (selected.value && !tour.value);
       const busy = reading || shelf.value || sketch.value;
       idle.value = !busy && performance.now() - last > PATIENCE * 1000;
     }, 500);
     return () => {
-      for (const name of events) removeEventListener(name, stir);
+      for (const name of events) window.removeEventListener(name, stir);
       clearInterval(timer);
     };
   }, []);

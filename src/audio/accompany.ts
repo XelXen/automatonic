@@ -118,7 +118,7 @@ export function accompany(game: Game) {
   };
 
   for (const name of ['pointerdown', 'keydown'] as const) {
-    addEventListener(name, wake, { capture: true });
+    window.addEventListener(name, wake, { capture: true });
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) void context?.suspend();

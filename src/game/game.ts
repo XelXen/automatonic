@@ -91,8 +91,8 @@ export class Game {
   constructor(readonly canvas: HTMLCanvasElement) {
     this.painter = new Painter(canvas);
     this.resize();
-    addEventListener('resize', () => this.resize());
-    addEventListener('visibilitychange', () => {
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.save();
     });
   }

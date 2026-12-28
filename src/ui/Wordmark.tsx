@@ -22,8 +22,8 @@ export function Wordmark() {
         eye.style.setProperty('--dy', String(dy * reach));
       }
     };
-    addEventListener('pointermove', look);
-    return () => removeEventListener('pointermove', look);
+    window.addEventListener('pointermove', look);
+    return () => window.removeEventListener('pointermove', look);
   }, []);
   return (
     <header class="wordmark">
