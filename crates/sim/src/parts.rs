@@ -95,10 +95,10 @@ pub const SPECS: [Spec; PART_COUNT] = [
     spec("feeler", Under, 0.035, 0.6, (0.20, 0.70), 0.30),
     spec("pouch", Over, 0.012, 0.9, (0.30, 1.40), 0.55),
     spec("shell", Over, 0.014, 6.0, (0.30, 1.30), 0.60),
-    spec("thorn", Under, 0.025, 2.5, (0.22, 0.90), 0.38),
+    spec("thorn", Under, 0.013, 2.5, (0.22, 0.90), 0.38),
     spec("venom", Over, 0.050, 0.9, (0.25, 0.90), 0.40),
     spec("lamp", Over, 0.045, 0.6, (0.22, 0.90), 0.36),
-    spec("volt", Over, 0.080, 0.9, (0.28, 1.00), 0.48),
+    spec("volt", Over, 0.050, 0.9, (0.28, 1.00), 0.48),
     spec("grip", Under, 0.045, 1.0, (0.25, 0.90), 0.42),
     spec("root", Floor, 0.018, 1.4, (0.28, 1.20), 0.52),
 ];

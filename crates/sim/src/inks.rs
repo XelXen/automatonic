@@ -47,7 +47,7 @@ inks! {
     Plankton   "plankton"   0.50 "How much plankton drifts in.";
     Blooms     "blooms"     0.45 "Gathers the plankton into clouds.";
     Vents      "vents"      0.00 "Warm springs that breathe food.";
-    Carrion    "carrion"    0.45 "How long the dead stay edible.";
+    Carrion    "carrion"    0.65 "How long the dead stay edible.";
     Flesh      "flesh"      0.50 "How nourishing meat is.";
     // Bodies, in the order of `Part` without the heart
     Leaf       "leaf"       0.50 "How often leaves turn up.";
@@ -68,6 +68,7 @@ inks! {
     // Fate
     Mutation   "mutation"   0.45 "How many mistakes children inherit.";
     Complexity "complexity" 0.70 "How many cells a body may have.";
+    Bulk       "bulk"       0.50 "How big bodies grow.";
     Symmetry   "symmetry"   1.00 "How often parts come in mirrored pairs.";
     Lifespan   "lifespan"   0.50 "How long life lasts.";
     Instinct   "instinct"   0.80 "How much newcomers already know.";
@@ -117,6 +118,8 @@ pub struct Rules {
     pub flesh: f32,
 
     pub mutation: MutationRules,
+    /// Size of newborn bodies relative to what their genome says.
+    pub bulk: f32,
     pub lifespan: f32,
     pub instinct: f32,
     /// Newcomers per second.
@@ -170,6 +173,8 @@ impl Rules {
                 max_cells: 2 + (l(Ink::Complexity) * (MAX_CELLS - 2) as f32 + 0.5) as usize,
                 parts,
             },
+            // Half, usual, double.
+            bulk: 0.5 + 0.5 * l(Ink::Bulk) + l(Ink::Bulk) * l(Ink::Bulk),
             lifespan: lerp(0.3, 1.7, l(Ink::Lifespan)),
             instinct: l(Ink::Instinct) * 1.25,
             strangers: l(Ink::Strangers) * l(Ink::Strangers) * 0.16,
@@ -177,6 +182,15 @@ impl Rules {
             romance: l(Ink::Romance),
             chaos: l(Ink::Chaos) / 40.0,
         }
+    }
+
+    /// How much more often than usual a part turns up, going by its ink.
+    pub fn favour(&self, part: Part) -> f32 {
+        if part == Part::Heart {
+            return 1.0;
+        }
+        let usual = DEFAULT_LEVELS[Ink::Leaf as usize + part as usize - 1];
+        self.mutation.parts[part as usize].sqrt() / usual
     }
 }
 

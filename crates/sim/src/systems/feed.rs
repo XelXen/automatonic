@@ -1,10 +1,10 @@
 //! Plankton and carrion: where they come from, how they drift, who eats them.
 
-use crate::arena::{SCENT_FOOD, SCENT_MEAT};
+use crate::arena::{SCENT_MEAT, SCENT_PLANKTON};
 use crate::brain::Action;
 use crate::events::EventKind;
 use crate::genome::MAX_CELLS;
-use crate::math::clamp01;
+use crate::math::{clamp01, lerp};
 use crate::parts::{Part, knack};
 use crate::species::Diet;
 use crate::tuning::*;
@@ -36,16 +36,16 @@ impl World {
                 }
                 let node = self.arena.node(x, y);
                 if self.motes.meat[i] {
-                    self.arena.scent[SCENT_MEAT][node] += 0.10;
+                    self.arena.scent[SCENT_MEAT][node] += 0.05 * self.motes.energy[i].min(6.0);
                     let lost = self.motes.energy[i] * rotten;
                     self.motes.energy[i] -= lost;
                     self.arena.nutrient[node] += lost * per_node;
-                    if self.motes.energy[i] < 0.25 {
+                    if self.motes.energy[i] < CRUMB {
                         self.arena.nutrient[node] += self.motes.energy[i] * per_node;
                         self.motes.energy[i] = 0.0;
                     }
                 } else {
-                    self.arena.scent[SCENT_FOOD][node] += 0.05;
+                    self.arena.scent[SCENT_PLANKTON][node] += 0.05;
                 }
             }
             self.motes.x[i] = x;
@@ -178,7 +178,10 @@ impl World {
             let bite =
                 self.motes.energy[m].min(BITE * self.cells.r[k] * self.cells.r[k] * FLESH * DT);
             self.motes.energy[m] -= bite;
-            let gain = bite * self.rules.flesh * self.creatures[slot].form.carnivore;
+            // Most of what is left on a carcass is inside the bones.
+            let marrow = lerp(MARROW.0, MARROW.1, self.cells.tune[k]);
+            let gain =
+                bite * (self.rules.flesh * marrow).min(0.95) * self.creatures[slot].form.carnivore;
             self.ledger.heat += (bite - gain) as f64;
             self.nourish(slot, Diet::Carrion, gain);
             if (self.tick + k as u64).is_multiple_of(12) {
@@ -195,12 +198,14 @@ impl World {
         }
     }
 
-    /// A shining lamp draws plankton closer.
+    /// A shining lamp draws plankton closer, as far as the sun does not outshine it.
     fn lure(&mut self, slot: usize) {
         let cr = &self.creatures[slot];
         let (x, y) = (cr.x, cr.y);
         let reach = 7.0;
-        let pull = 1.1 * clamp01(cr.acts[Action::Glow as usize]) * cr.form.lamp.sqrt() * DT;
+        let glow = clamp01(cr.acts[Action::Glow as usize]) * cr.form.lamp.sqrt();
+        let sun = self.arena.sample(&self.arena.light, x, y);
+        let pull = LURE * glow / (1.0 + 4.0 * sun) * DT;
         let motes = &mut self.motes;
         self.mote_grid.around(x, y, reach, |m| {
             let m = m as usize;

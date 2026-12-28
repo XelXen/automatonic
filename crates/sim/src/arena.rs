@@ -9,12 +9,18 @@ use crate::math::{Rng, TAU, clamp01, cos, lerp, noise2, normalize_or, sin, sin_c
 pub const GRID: usize = 96;
 const NODES: usize = GRID * GRID;
 
-pub const SCENT_FOOD: usize = 0;
-pub const SCENT_MEAT: usize = 1;
-pub const SCENT_DANGER: usize = 2;
+/// What can be smelled: plankton, leaves, meat, and teeth.
+pub const SCENTS: usize = 4;
+pub const SCENT_PLANKTON: usize = 0;
+pub const SCENT_LEAVES: usize = 1;
+pub const SCENT_MEAT: usize = 2;
+pub const SCENT_DANGER: usize = 3;
 
 /// How far the shadow of a plant reaches.
 const SHADE_RADIUS: f32 = 3.4;
+/// Share of a smell that is gone after a second. At this pace a smell can be followed
+/// from further away than most eyes can see.
+const SCENT_FADES: f32 = 0.10;
 
 pub const MAX_VENTS: usize = 7;
 const BLOOMS: usize = 5;
@@ -100,7 +106,7 @@ pub struct Arena {
     pub shade: Vec<f32>,
     pub shade_next: Vec<f32>,
     pub nutrient: Vec<f32>,
-    pub scent: [Vec<f32>; 3],
+    pub scent: [Vec<f32>; SCENTS],
     pub flow: Vec<(f32, f32)>,
     /// Currents stirred up by hand; they fade by themselves.
     pub stir: Vec<(f32, f32)>,
@@ -124,7 +130,7 @@ impl Arena {
             shade: vec![0.0; NODES],
             shade_next: vec![0.0; NODES],
             nutrient: vec![rules.richness * 0.5; NODES],
-            scent: [vec![0.0; NODES], vec![0.0; NODES], vec![0.0; NODES]],
+            scent: std::array::from_fn(|_| vec![0.0; NODES]),
             flow: vec![(0.0, 0.0); NODES],
             stir: vec![(0.0, 0.0); NODES],
             sun_at: (0.0, 0.0),
@@ -145,23 +151,16 @@ impl Arena {
     }
 
     /// Every scalar field that carries state from one tick to the next.
-    pub(crate) fn fields(&self) -> [&Vec<f32>; 8] {
-        let [food, meat, danger] = &self.scent;
-        [&self.light, &self.glow, &self.shade, &self.shade_next, &self.nutrient, food, meat, danger]
+    pub(crate) fn fields(&self) -> impl Iterator<Item = &Vec<f32>> {
+        [&self.light, &self.glow, &self.shade, &self.shade_next, &self.nutrient]
+            .into_iter()
+            .chain(&self.scent)
     }
 
-    pub(crate) fn fields_mut(&mut self) -> [&mut Vec<f32>; 8] {
-        let [food, meat, danger] = &mut self.scent;
-        [
-            &mut self.light,
-            &mut self.glow,
-            &mut self.shade,
-            &mut self.shade_next,
-            &mut self.nutrient,
-            food,
-            meat,
-            danger,
-        ]
+    pub(crate) fn fields_mut(&mut self) -> impl Iterator<Item = &mut Vec<f32>> {
+        [&mut self.light, &mut self.glow, &mut self.shade, &mut self.shade_next, &mut self.nutrient]
+            .into_iter()
+            .chain(&mut self.scent)
     }
 
     /// Distance between lattice nodes.
@@ -248,7 +247,7 @@ impl Arena {
         // Room for the shore to bulge, and a rim for the renderer to paint on.
         self.extent = self.outline.radius * 1.12 + 3.0;
         if (old - self.extent).abs() > 1e-4 && old > 1.0 {
-            for k in 0..4 {
+            for k in 0..=SCENTS {
                 self.stretch(k, old / self.extent);
             }
         }
@@ -263,10 +262,10 @@ impl Arena {
         self.area = (wet as f32 * h * h).max(1.0);
     }
 
-    /// Resample a field after the lattice changed scale.
+    /// Resample a scent, or the nutrients that come after them, for a new scale.
     fn stretch(&mut self, which: usize, ratio: f32) {
         let mut out = std::mem::take(&mut self.scratch);
-        let field = if which == 3 { &self.nutrient } else { &self.scent[which] };
+        let field = if which == SCENTS { &self.nutrient } else { &self.scent[which] };
         let c = GRID as f32 * 0.5;
         let limit = GRID as f32 - 1.001;
         for (i, o) in out.iter_mut().enumerate() {
@@ -282,7 +281,7 @@ impl Arena {
                 v,
             );
         }
-        let field = if which == 3 { &mut self.nutrient } else { &mut self.scent[which] };
+        let field = if which == SCENTS { &mut self.nutrient } else { &mut self.scent[which] };
         std::mem::swap(field, &mut out);
         self.scratch = out;
     }
@@ -421,7 +420,7 @@ impl Arena {
         self.shade_next.fill(0.0);
         let h = self.spacing();
         let spread = (dt * 5.0 / (h * h)).min(0.2);
-        let keep = 1.0 / (1.0 + dt * 0.35);
+        let keep = 1.0 / (1.0 + dt * SCENT_FADES);
         for scent in &mut self.scent {
             diffuse(scent, &mut self.scratch, spread);
             scent.iter_mut().for_each(|v| *v *= keep);

@@ -114,6 +114,12 @@ impl Body {
         i
     }
 
+    /// The same body, larger or smaller.
+    pub fn scaled(mut self, by: f32) -> Body {
+        self.radius.iter_mut().for_each(|r| *r *= by);
+        self
+    }
+
     /// Cell centres for the given radii, relative to the heart.
     pub fn pose(&self, radius: &[f32]) -> [(f32, f32); MAX_CELLS] {
         let mut at = [(0.0, 0.0); MAX_CELLS];

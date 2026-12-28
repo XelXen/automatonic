@@ -62,7 +62,12 @@ fn saves_restore_the_world_bit_for_bit() {
     let recipe =
         levels(&[(Ink::Lamp, 1.0), (Ink::Vents, 0.5), (Ink::Chaos, 1.0), (Ink::Romance, 0.5)]);
     for (seed, levels) in [(7, DEFAULT_LEVELS), (8, recipe)] {
-        let mut original = run(seed, levels, 90);
+        let mut original = run(seed, levels, 70);
+        // Bodies keep the size they were born with, so let there be two sizes.
+        original.set_level(Ink::Bulk as usize, 0.9);
+        for _ in 0..20 * 30 {
+            original.tick();
+        }
         // Save in the middle of a resize, when the outline is still gliding.
         original.set_level(Ink::Size as usize, 0.45);
         for _ in 0..13 {

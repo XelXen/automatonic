@@ -1,6 +1,6 @@
 //! Senses, and the decision that follows from them.
 
-use crate::arena::{SCENT_DANGER, SCENT_FOOD, SCENT_MEAT};
+use crate::arena::{SCENT_DANGER, SCENT_LEAVES, SCENT_MEAT, SCENT_PLANKTON};
 use crate::brain::{Action, SENSES, Sense};
 use crate::genome::MAX_CELLS;
 use crate::math::{clamp01, lerp, normalize_or};
@@ -104,11 +104,16 @@ impl World {
         if form.smell > 0.0 {
             let reach = form.reach + 2.0;
             let gain = form.smell;
-            for (scent, ahead, side) in [
-                (SCENT_FOOD, Sense::SmellFoodAhead, Sense::SmellFoodSide),
-                (SCENT_MEAT, Sense::SmellMeatAhead, Sense::SmellMeatSide),
-                (SCENT_DANGER, Sense::SmellDangerAhead, Sense::SmellDangerSide),
+            // Mouths follow the scent of whatever they are better at eating.
+            let dinner = if form.taste > 0.5 { SCENT_LEAVES } else { SCENT_PLANKTON };
+            for (scent, matters, ahead, side) in [
+                (dinner, form.mouth > 0.0, Sense::SmellFoodAhead, Sense::SmellFoodSide),
+                (SCENT_MEAT, form.jaw > 0.0, Sense::SmellMeatAhead, Sense::SmellMeatSide),
+                (SCENT_DANGER, true, Sense::SmellDangerAhead, Sense::SmellDangerSide),
             ] {
+                if !matters {
+                    continue;
+                }
                 let field = &self.arena.scent[scent];
                 let at =
                     |dx: f32, dy: f32| self.arena.sample(field, x + dx * reach, y + dy * reach);
@@ -143,7 +148,7 @@ impl World {
         let base = slot * MAX_CELLS;
         for i in 0..body.len {
             let k = base + i;
-            if body.part[i] != Part::Eye || self.cells.r[k] < 0.1 {
+            if body.part[i] != Part::Eye || self.cells.r[k] < 0.05 {
                 continue;
             }
             let (range, cone) = eye_shape(self.cells.r[k], body.tune[i]);
@@ -206,7 +211,8 @@ impl World {
                                 *best = d;
                                 let near = 1.0 - d / range;
                                 if meat {
-                                    view.prey.offer(dx, dy, near);
+                                    let taste = lerp(0.6, 1.0, me.form.crush);
+                                    view.prey.offer(dx, dy, near * taste);
                                 } else {
                                     view.food.offer(dx, dy, near * (1.0 - me.form.taste));
                                 }
@@ -253,7 +259,8 @@ impl World {
             }
             // Bigger than a mouthful is fine; much bigger than me is not.
             if mine.jaw > 0.0 && theirs.mass < mine.mass * 2.2 && theirs.wood < 0.65 {
-                view.prey.offer(dx, dy, near * theirs.appeal);
+                let taste = lerp(1.0, 0.3, mine.crush);
+                view.prey.offer(dx, dy, near * theirs.appeal * taste);
             }
             if mine.mouth > 0.0 && theirs.ripe > 0.1 {
                 view.food.offer(dx, dy, near * mine.taste * (0.3 + 0.7 * theirs.ripe));

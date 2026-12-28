@@ -52,7 +52,7 @@ pub const GRAZE: f32 = 1.3;
 /// Share of a leaf that mouths cannot get at.
 pub const STUBBLE: f32 = 0.45;
 /// Share of the energy in a leaf that a grazer can use.
-pub const GRAZE_YIELD: f32 = 0.55;
+pub const GRAZE_YIELD: f32 = 0.70;
 /// Share of new plankton that buds off plankton already there.
 pub const PLANKTON_BUDS: f32 = 0.85;
 /// Specks per mote grid cell at which budding stops.
@@ -64,7 +64,15 @@ pub const SHADING: f32 = 6.0;
 /// Nutrients leaves draw from the water per unit of energy they make.
 pub const DRAW: f32 = 0.05;
 /// Energy per second and root area on rich ground.
-pub const UPTAKE: f32 = 0.30;
+pub const UPTAKE: f32 = 0.62;
+/// The dead fall apart into chunks of at least this much energy.
+pub const CHUNK: f32 = 3.5;
+/// Smaller pieces than this dissolve. They would only distract the hungry.
+pub const CRUMB: f32 = 0.9;
+/// Speed at which a lamp of unit size draws plankton closer in the dark.
+pub const LURE: f32 = 2.0;
+/// What a slicer and a crusher get out of a carcass, relative to fresh meat.
+pub const MARROW: (f32, f32) = (0.6, 2.4);
 
 // --- diversity --------------------------------------------------------------------
 
@@ -79,5 +87,5 @@ pub const VENOM_DOSE: f32 = 10.0;
 pub const POISON_BURN: f32 = 0.55;
 pub const SHOCK_REACH: f32 = 3.6;
 pub const SHOCK_STUN: f32 = 1.6;
-pub const SHOCK_COST: f32 = 0.4;
+pub const SHOCK_COST: f32 = 0.25;
 pub const SIPHON: f32 = 1.1;

@@ -42,30 +42,38 @@ pub enum Founder {
 pub struct Sort {
     pub founder: Founder,
     pub name: &'static str,
+    /// The part it is known for. The ink of that part decides how often it comes.
+    pub badge: Part,
     /// What it is meant to live on, which decides when the drop could use one.
     pub diet: Diet,
     /// Usual size of a family.
     pub family: usize,
 }
 
-const fn sort(founder: Founder, name: &'static str, diet: Diet, family: usize) -> Sort {
-    Sort { founder, name, diet, family }
+const fn sort(
+    founder: Founder,
+    name: &'static str,
+    badge: Part,
+    diet: Diet,
+    family: usize,
+) -> Sort {
+    Sort { founder, name, badge, diet, family }
 }
 
 /// Every founder, in the order of the enum.
 pub const FOUNDERS: [Sort; 12] = [
-    sort(Founder::Flower, "flower", Diet::Light, 7),
-    sort(Founder::Mushroom, "mushroom", Diet::Soil, 4),
-    sort(Founder::Sipper, "sipper", Diet::Plankton, 6),
-    sort(Founder::Lantern, "lantern", Diet::Plankton, 4),
-    sort(Founder::Grazer, "grazer", Diet::Leaves, 5),
-    sort(Founder::Snail, "snail", Diet::Leaves, 4),
-    sort(Founder::Urchin, "urchin", Diet::Leaves, 4),
-    sort(Founder::Leech, "leech", Diet::Siphon, 4),
-    sort(Founder::Hunter, "hunter", Diet::Flesh, 3),
-    sort(Founder::Eel, "eel", Diet::Flesh, 3),
-    sort(Founder::Picker, "picker", Diet::Carrion, 4),
-    sort(Founder::Drifter, "drifter", Diet::Plankton, 3),
+    sort(Founder::Flower, "flower", Part::Leaf, Diet::Light, 7),
+    sort(Founder::Mushroom, "mushroom", Part::Root, Diet::Soil, 4),
+    sort(Founder::Sipper, "sipper", Part::Mouth, Diet::Plankton, 6),
+    sort(Founder::Lantern, "lantern", Part::Lamp, Diet::Plankton, 4),
+    sort(Founder::Grazer, "grazer", Part::Mouth, Diet::Leaves, 5),
+    sort(Founder::Snail, "snail", Part::Shell, Diet::Leaves, 4),
+    sort(Founder::Urchin, "urchin", Part::Thorn, Diet::Leaves, 4),
+    sort(Founder::Leech, "leech", Part::Grip, Diet::Siphon, 4),
+    sort(Founder::Hunter, "hunter", Part::Jaw, Diet::Flesh, 3),
+    sort(Founder::Eel, "eel", Part::Volt, Diet::Flesh, 3),
+    sort(Founder::Picker, "picker", Part::Feeler, Diet::Carrion, 4),
+    sort(Founder::Drifter, "drifter", Part::Heart, Diet::Plankton, 3),
 ];
 
 /// Builds a genome while respecting which parts the inks allow.
@@ -170,7 +178,6 @@ impl Founder {
                 s.add(0, Fin, true, 1.9, 0.9);
                 s.add(0, Venom, false, PI, 1.0);
                 s.hue(0.75, 0.12);
-                s.genome.brain.reflex[Sense::Always as usize][Action::Glow as usize] = 1.6;
             }
             Founder::Grazer => {
                 let mouth = s.add_tuned(0, Mouth, false, 0.0, 1.2, 0.94);
@@ -184,10 +191,9 @@ impl Founder {
             Founder::Snail => {
                 let mouth = s.add_tuned(0, Mouth, false, 0.0, 1.05, 0.95);
                 s.add_tuned(mouth, Feeler, true, 0.7, 1.0, 0.2);
-                let shell = s.add(0, Shell, false, PI, 1.35);
-                s.add(shell, Shell, false, 0.0, 0.9);
-                s.add(0, Fin, true, 1.5, 0.95);
-                s.add(0, Eye, true, 0.8, 0.8);
+                let shell = s.add(0, Shell, false, PI, 1.30);
+                s.add(shell, Shell, false, 0.0, 0.8);
+                s.add(0, Fin, true, 1.5, 1.25);
                 s.hue(0.18, 0.10);
                 s.genome.life = s.rng.range(1.2, 1.6);
             }
@@ -196,8 +202,8 @@ impl Founder {
                 s.add(0, Thorn, true, 0.95, 1.15);
                 s.add(0, Thorn, true, 1.75, 1.25);
                 s.add(0, Thorn, true, 2.6, 1.15);
-                s.add_tuned(0, Feeler, true, 0.5, 1.0, 0.2);
-                s.add(0, Tail, false, PI, 0.8);
+                s.add_tuned(0, Feeler, true, 0.5, 1.1, 0.4);
+                s.add(0, Tail, false, PI, 1.2);
                 s.hue(0.84, 0.08);
             }
             Founder::Leech => {
@@ -220,23 +226,28 @@ impl Founder {
                 s.genome.brood = 1.0;
             }
             Founder::Eel => {
-                let jaw = s.add_tuned(0, Jaw, false, 0.0, 0.95, 0.3);
+                let jaw = s.add_tuned(0, Jaw, false, 0.0, 1.05, 0.15);
                 s.add_tuned(jaw, Eye, true, 1.5, 0.85, 0.6);
                 let volt = s.add(0, Volt, false, PI, 1.0);
-                let tail = s.add(volt, Tail, false, 0.0, 1.05);
-                let tail = s.add(tail, Tail, false, 0.0, 0.9);
-                s.add(tail, Fin, true, 0.9, 0.8);
+                let tail = s.add(volt, Tail, false, 0.0, 0.95);
+                let tail = s.add(tail, Tail, false, 0.0, 0.75);
+                s.add(tail, Fin, true, 0.9, 1.0);
                 s.hue(0.56, 0.08);
                 s.genome.sway = 0.95;
                 s.genome.life = s.rng.range(1.2, 1.6);
                 s.genome.brood = 1.0;
             }
             Founder::Picker => {
-                let jaw = s.add_tuned(0, Jaw, false, 0.0, 0.7, 0.8);
+                let jaw = s.add_tuned(0, Jaw, false, 0.0, 0.8, 0.9);
                 s.add_tuned(jaw, Feeler, true, 0.7, 1.1, 0.8);
-                s.add(0, Shell, false, PI, 0.9);
-                s.add(0, Tail, true, 2.3, 0.75);
+                s.add_tuned(0, Eye, true, 0.9, 0.8, 0.35);
+                s.add(0, Tail, true, 2.4, 0.75);
+                s.add(0, Fin, true, 1.7, 0.8);
                 s.hue(0.22, 0.08);
+                // Where there is a carcass there is somebody with teeth. So what.
+                for sense in [Sense::SmellDangerSide, Sense::DangerSide, Sense::DangerAhead] {
+                    s.genome.brain.reflex[sense as usize] = [0.0; crate::brain::ACTIONS];
+                }
             }
             Founder::Drifter => {
                 for _ in 0..1 + s.rng.below(3) {

@@ -38,7 +38,9 @@ impl Signature {
     pub fn of(genome: &Genome, body: &Body) -> Signature {
         let mut extent = [0.0f32; PART_COUNT];
         for i in 0..body.len {
-            extent[body.part[i] as usize] += body.radius[i] * body.radius[i];
+            // Sizes as the genome has them: well-fed water makes nobody a new species.
+            let radius = genome.genes[body.gene[i] as usize].radius;
+            extent[body.part[i] as usize] += radius * radius;
         }
         extent.iter_mut().for_each(|e| *e = e.sqrt());
         Signature { extent, hue: genome.hue }

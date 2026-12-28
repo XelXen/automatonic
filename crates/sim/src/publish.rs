@@ -44,7 +44,7 @@ pub struct Snapshot {
     pub draw: Vec<u32>,
     pub motes: Vec<f32>,
     pub events: Vec<f32>,
-    /// The lattice: shore, light, glow, nutrient, flow x, flow y, shade, food scent.
+    /// The lattice: shore, light, glow, nutrient, flow x, flow y, shade, plankton scent.
     pub fields: Vec<f32>,
     rows: Vec<u32>,
 }
@@ -225,7 +225,7 @@ impl World {
                 a.flow[i].0,
                 a.flow[i].1,
                 a.shade[i],
-                a.scent[crate::arena::SCENT_FOOD][i],
+                a.scent[crate::arena::SCENT_PLANKTON][i],
             ]);
         }
     }

@@ -15,7 +15,7 @@ use crate::parts::{PART_COUNT, Part};
 use crate::species::{DIETS, Registry, Signature, Species};
 use crate::world::{Cells, Creature, Form, Hold, Ledger, Motes, Pose, Totals, World};
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 const MAGIC: u32 = u32::from_le_bytes(*b"DROP");
 
 pub struct Reader<'a> {
@@ -145,12 +145,12 @@ persist! {
     Pose { x, y, c, s, phase }
     Form {
         mass, reach, front, back, slip, thrust, torque, skew, effort, upkeep, capacity, leaf,
-        leaf_tune, ripe, wood, appeal, mouth, taste, jaw, herbivore, carnivore, eyes, smell,
+        leaf_tune, ripe, wood, appeal, mouth, taste, jaw, crush, herbivore, carnivore, eyes, smell,
         armour, thorns, venom, lamp, volt, grip, root, anchor, calm,
     }
     Creature {
-        alive, id, parent, species, generation, kids, kills, age, lifespan, energy, x, y, c, s,
-        phase, swim, turn, pain, touch, chew, crowd, poison, stun, cooldown, charge, whim, gaze,
+        alive, id, parent, species, generation, kids, kills, bulk, age, lifespan, energy, x, y, c,
+        s, phase, swim, turn, pain, touch, chew, crowd, poison, stun, cooldown, charge, whim, gaze,
         senses, memory, acts, form, hold, diet, doomed, seen,
     }
     Cells {
@@ -243,7 +243,8 @@ impl World {
 
         world.creatures = Persist::load(from)?;
         world.genomes = Persist::load(from)?;
-        world.bodies = world.genomes.iter().map(Genome::develop).collect();
+        let grown = world.genomes.iter().zip(&world.creatures);
+        world.bodies = grown.map(|(g, cr)| g.develop().scaled(cr.bulk)).collect();
         world.cells = Persist::load(from)?;
         world.alive = Persist::load(from)?;
         world.free = Persist::load(from)?;
@@ -259,8 +260,8 @@ impl World {
 
 // Sizes that end up in the format. A change here has to come with a new VERSION.
 const _: () = assert!(
-    VERSION == 1
-        && INK_COUNT == 46
+    VERSION == 2
+        && INK_COUNT == 47
         && MAX_GENES == 12
         && PART_COUNT == 16
         && DIETS == 7

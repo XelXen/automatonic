@@ -55,6 +55,7 @@ export const JARS: readonly JarFace[] = [
     inks: [
       'mutation',
       'complexity',
+      'bulk',
       'symmetry',
       'lifespan',
       'instinct',
@@ -124,9 +125,10 @@ export const INK_FACES: Record<InkKey, InkFace> = {
     words: ['perfect copies', 'careful', 'sloppy', 'wild', 'anything goes'],
   },
   complexity: {
-    label: 'Body size',
-    words: ['two cells', 'tiny', 'small', 'large', 'sixteen cells'],
+    label: 'Cells',
+    words: ['two each', 'plain bodies', 'handsome', 'elaborate', 'sixteen each'],
   },
+  bulk: { label: 'Body size', words: ['specks', 'small', 'normal', 'big', 'giants'] },
   symmetry: {
     label: 'Symmetry',
     words: ['lopsided', 'mostly lopsided', 'mixed', 'mostly even', 'mirrored'],

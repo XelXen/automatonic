@@ -1,6 +1,6 @@
 //! Life itself: metabolism, growth, breeding, death, and visits from fate.
 
-use crate::arena::{SCENT_DANGER, SCENT_FOOD};
+use crate::arena::{SCENT_DANGER, SCENT_LEAVES};
 use crate::brain::Action;
 use crate::events::EventKind;
 use crate::founders::{FOUNDERS, Founder};
@@ -92,7 +92,10 @@ impl World {
                     f.mouth += m;
                     f.taste += m * body.tune[i];
                 }
-                Part::Jaw => f.jaw += m,
+                Part::Jaw => {
+                    f.jaw += m;
+                    f.crush += m * body.tune[i];
+                }
                 Part::Tail => {
                     tail += whole;
                     skew -= y * whole;
@@ -118,6 +121,9 @@ impl World {
         f.smell = f.smell.min(1.0);
         if f.mouth > 0.0 {
             f.taste /= f.mouth;
+        }
+        if f.jaw > 0.0 {
+            f.crush /= f.jaw;
         }
         let bite = f.mouth + f.jaw;
         if bite > 0.0 {
@@ -149,7 +155,7 @@ impl World {
 
         if form.leaf > 0.0 {
             let crowd = self.arena.cast_shade(x, y, form.leaf);
-            self.arena.scent[SCENT_FOOD][node] += 0.06 * form.leaf;
+            self.arena.scent[SCENT_LEAVES][node] += 0.08 * form.leaf * form.ripe;
             let light = self.arena.sample(&self.arena.light, x, y);
             // Shade leaves do well with little light, sun leaves need plenty.
             let (peak, half) = (lerp(0.75, 1.45, form.leaf_tune), lerp(0.14, 0.75, form.leaf_tune));
@@ -167,7 +173,9 @@ impl World {
         }
         if form.root > 0.0 {
             let soil = self.arena.nutrient[node];
-            let want = UPTAKE * form.root * soil / (soil + 1.2) * dt;
+            // Whoever lives in the light has no gut for mud.
+            let muddy = knack(form.root / (form.root + form.leaf));
+            let want = UPTAKE * form.root * muddy * soil / (soil + 1.2) * dt;
             let taken = want.min(soil * h2 * SOIL_ENERGY * 0.2);
             self.arena.nutrient[node] -= taken / (h2 * SOIL_ENERGY);
             self.nourish(slot, Diet::Soil, taken);
@@ -320,7 +328,7 @@ impl World {
             genome = genome.crossed(&self.genomes[mate], &mut self.rng);
         }
         let genome = genome.mutated(&mut self.rng, &self.rules.mutation);
-        let body = genome.develop();
+        let body = self.embody(&genome);
         let full: f32 = FLESH * body.radius[..body.len].iter().map(|r| r * r).sum::<f32>();
         // Most of the budget becomes body, the rest is a packed lunch.
         let size = (budget * 0.62 / full).sqrt().min(0.85);
@@ -391,8 +399,8 @@ impl World {
         for i in cell + 1..self.bodies[slot].len {
             lost[i] = lost[self.bodies[slot].parent[i] as usize];
         }
+        self.shed(slot, &lost, 0.0);
         for (i, _) in lost.iter().enumerate().filter(|(_, l)| **l) {
-            self.shed(slot, i, 0.0);
             let k = slot * MAX_CELLS + i;
             self.cells.size[k] = 0.0;
             self.cells.hp[k] = 0.0;
@@ -400,22 +408,48 @@ impl World {
         }
     }
 
-    /// Turn one cell into carrion or, for leaves, into soil.
-    fn shed(&mut self, slot: usize, cell: usize, extra: f32) {
-        let k = slot * MAX_CELLS + cell;
-        let r = self.cells.r[k];
-        let energy = FLESH * r * r * self.cells.hp[k] + extra;
-        if energy <= 0.0 {
-            return;
-        }
-        let (x, y) = (self.cells.x[k], self.cells.y[k]);
+    /// Turn some cells into chunks of carrion or, for leaves, into soil. `store` is
+    /// energy per unit of body that spills out along with them.
+    fn shed(&mut self, slot: usize, lost: &[bool; MAX_CELLS], store: f32) {
         let hue = self.genomes[slot].hue;
-        let meaty = self.cells.part[k].is_flesh() && energy > 0.6;
-        if !(meaty && self.motes.push(x, y, energy, true, hue)) {
-            let h = self.arena.spacing();
-            let node = self.arena.node(x, y);
-            self.arena.nutrient[node] += energy / (h * h * SOIL_ENERGY);
+        let mut chunk = 0.0;
+        let mut last = None;
+        for i in 0..self.bodies[slot].len {
+            let k = slot * MAX_CELLS + i;
+            let area = self.cells.r[k] * self.cells.r[k];
+            if !lost[i] || area <= 0.0 {
+                continue;
+            }
+            let energy = area * (FLESH * self.cells.hp[k] + store);
+            let at = (self.cells.x[k], self.cells.y[k]);
+            if !self.cells.part[k].is_flesh() {
+                self.fertilise(at, energy);
+                continue;
+            }
+            chunk += energy;
+            last = Some(at);
+            // Crumbs would not be worth anybody's while.
+            if chunk >= CHUNK {
+                self.drop_meat(at, chunk, hue);
+                chunk = 0.0;
+            }
         }
+        if let Some(at) = last {
+            self.drop_meat(at, chunk, hue);
+        }
+    }
+
+    fn drop_meat(&mut self, at: (f32, f32), energy: f32, hue: f32) {
+        if energy < CRUMB || !self.motes.push(at.0, at.1, energy, true, hue) {
+            self.fertilise(at, energy);
+        }
+    }
+
+    /// Give energy back to the water as nutrients.
+    fn fertilise(&mut self, (x, y): (f32, f32), energy: f32) {
+        let h = self.arena.spacing();
+        let node = self.arena.node(x, y);
+        self.arena.nutrient[node] += energy / (h * h * SOIL_ENERGY);
     }
 
     /// Remove a creature, returning everything it was made of to the water.
@@ -424,11 +458,7 @@ impl World {
         if !cr.alive {
             return;
         }
-        let mass = cr.form.mass.max(1e-3);
-        for i in 0..self.bodies[slot].len {
-            let r = self.cells.r[slot * MAX_CELLS + i];
-            self.shed(slot, i, cr.energy.max(0.0) * r * r / mass);
-        }
+        self.shed(slot, &[true; MAX_CELLS], cr.energy.max(0.0) / cr.form.mass.max(1e-3));
         self.creatures[slot].alive = false;
         self.free.push(slot as u32);
         match cause {
@@ -465,10 +495,8 @@ impl World {
     pub(crate) fn fate(&mut self) {
         if self.tick == FIRST_HUNT && self.rules.mutation.parts[Part::Jaw as usize] > 0.0 {
             // Hunters come once there is something to hunt.
-            for _ in 0..(self.arena.area / 8000.0).ceil() as usize {
-                self.arrive(Founder::Hunter, None);
-            }
-            self.arrive(Founder::Eel, None);
+            self.arrive_in_force(Founder::Hunter, 8000.0);
+            self.arrive_in_force(Founder::Eel, 12_000.0);
         }
         if self.rng.chance(self.rules.strangers * DT) {
             let founder = self.pick_stranger();
@@ -508,7 +536,7 @@ impl World {
                 Diet::Siphon => (1.0, have[Diet::Light as usize] > 6.0 * unit),
             };
             let short = clamp01(1.0 - have[sort.diet as usize] / (enough * unit));
-            *weight = if fed { 0.12 + short } else { 0.02 };
+            *weight = if fed { 0.12 + short } else { 0.02 } * self.rules.favour(sort.badge);
         }
         FOUNDERS[self.rng.weighted(&weights).unwrap_or(0)].founder
     }

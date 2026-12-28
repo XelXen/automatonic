@@ -48,6 +48,8 @@ pub struct Form {
     /// 0 lives on plankton, 1 on leaves.
     pub taste: f32,
     pub jaw: f32,
+    /// 0 slices the living, 1 cracks shells and the bones of the dead.
+    pub crush: f32,
     /// How well the body digests what its mouths and its jaws bring in. A gut that
     /// has to handle both does neither well.
     pub herbivore: f32,
@@ -99,6 +101,8 @@ pub struct Creature {
     pub kids: u32,
     pub kills: u32,
 
+    /// Size of the body relative to what the genome says.
+    pub bulk: f32,
     pub age: f32,
     pub lifespan: f32,
     pub energy: f32,
@@ -332,19 +336,16 @@ impl World {
     /// Scatter families of founders and a first helping of plankton. Hunters are left
     /// out: they arrive once there is something to hunt.
     pub fn genesis(&mut self) {
-        let area = self.arena.area;
-        let some = |per: f32| (area / per).ceil() as usize;
         for sort in &FOUNDERS {
-            let families = match sort.founder {
-                Founder::Hunter | Founder::Eel => 0,
-                Founder::Flower => some(900.0),
-                Founder::Sipper => some(1100.0),
-                Founder::Grazer => some(5000.0),
-                _ => some(11_000.0),
+            // Water that each family has to itself.
+            let room = match sort.founder {
+                Founder::Hunter | Founder::Eel => continue,
+                Founder::Flower => 900.0,
+                Founder::Sipper => 1100.0,
+                Founder::Grazer => 5000.0,
+                _ => 11_000.0,
             };
-            for _ in 0..families {
-                self.arrive(sort.founder, None);
-            }
+            self.arrive_in_force(sort.founder, room);
         }
         self.stock();
     }
@@ -452,6 +453,20 @@ impl World {
         self.ledger.heat += (energy - kept) as f64;
     }
 
+    /// As many families as fit when each needs this much room; more of those that
+    /// are known for a part whose ink is strong.
+    pub(crate) fn arrive_in_force(&mut self, founder: Founder, room: f32) {
+        let favour = self.rules.favour(FOUNDERS[founder as usize].badge);
+        for _ in 0..(self.arena.area / room * favour).ceil() as usize {
+            self.arrive(founder, None);
+        }
+    }
+
+    /// Grow a genome into a body of the size that is usual in this drop.
+    pub(crate) fn embody(&self, genome: &Genome) -> Body {
+        genome.develop().scaled(self.rules.bulk)
+    }
+
     /// A family of newcomers from outside the drop.
     pub fn arrive(&mut self, founder: Founder, at: Option<(f32, f32)>) {
         let genome = founder.genome(&mut self.rng, self.rules.instinct, &self.rules.mutation);
@@ -484,7 +499,7 @@ impl World {
         if self.is_full() {
             return None;
         }
-        let body = genome.develop();
+        let body = self.embody(genome);
         let full: f32 = body.radius[..body.len].iter().map(|r| r * r).sum();
         let size = 0.8;
         let energy = full * STORE * 0.5;
@@ -552,6 +567,7 @@ impl World {
             alive: true,
             id: self.next_id,
             species,
+            bulk: self.rules.bulk,
             energy,
             // Bigger bodies live longer, as they do everywhere.
             lifespan: LIFESPAN * genome.life * mass.sqrt().sqrt() * self.rng.range(0.85, 1.15),
@@ -657,6 +673,7 @@ impl Creature {
             generation: 0,
             kids: 0,
             kills: 0,
+            bulk: 1.0,
             age: 0.0,
             lifespan: 0.0,
             energy: 0.0,

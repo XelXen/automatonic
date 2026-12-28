@@ -12,7 +12,7 @@ export const COOKBOOK: readonly Dish[] = [
     name: 'The Meadow',
     line: 'Endless leaves, and somebody to nibble them.',
     seed: 11,
-    inks: { sun: 0.7, sunSize: 0.7, richness: 0.7, jaw: 0.1, night: 0.2 },
+    inks: { sun: 0.7, sunSize: 0.7, richness: 0.7, jaw: 0.1, night: 0.2, mouth: 0.75, grip: 0.1 },
   },
   {
     name: 'Long Night',
@@ -24,13 +24,13 @@ export const COOKBOOK: readonly Dish[] = [
     name: 'Teeth',
     line: 'Everybody is hungry for everybody.',
     seed: 8,
-    inks: { jaw: 0.9, eye: 0.8, tail: 0.75, flesh: 0.7, shell: 0.15, richness: 0.65 },
+    inks: { jaw: 1, eye: 0.8, tail: 0.75, flesh: 0.95, plankton: 0.8, sunSize: 0.35, shell: 0.15 },
   },
   {
     name: 'Armour Race',
     line: 'Stronger jaws, harder shells, longer thorns.',
     seed: 31,
-    inks: { jaw: 0.8, shell: 1, thorn: 0.9, venom: 0.6, mutation: 0.6 },
+    inks: { jaw: 0.85, shell: 1, thorn: 0.9, venom: 0.6, mutation: 0.6, flesh: 0.8, plankton: 0.65 },
   },
   {
     name: 'Two Pools',
@@ -54,7 +54,7 @@ export const COOKBOOK: readonly Dish[] = [
     name: 'Deep Winter',
     line: 'Fill your pouches while the light lasts.',
     seed: 27,
-    inks: { winter: 0.8, pouch: 0.9, lifespan: 0.65, sun: 0.65 },
+    inks: { winter: 1, pouch: 1, lifespan: 0.65, sun: 0.7 },
   },
   {
     name: 'Soup',
@@ -66,13 +66,13 @@ export const COOKBOOK: readonly Dish[] = [
     name: 'Titans',
     line: 'Big, slow and very, very old.',
     seed: 77,
-    inks: { complexity: 1, lifespan: 0.95, warmth: 0.3, size: 0.7, richness: 0.75 },
+    inks: { bulk: 1, complexity: 1, lifespan: 0.95, warmth: 0.25, size: 0.5 },
   },
   {
     name: 'Thunderstorm',
     line: 'The water tingles. Keep your distance.',
     seed: 13,
-    inks: { volt: 1, eye: 0.7, chaos: 0.6, night: 0.7, tide: 0.5, eddies: 0.6 },
+    inks: { volt: 1, eye: 0.7, chaos: 0.6, night: 0.7, tide: 0.5, eddies: 0.6, plankton: 0.7, flesh: 0.8 },
   },
   {
     name: 'Last Light',

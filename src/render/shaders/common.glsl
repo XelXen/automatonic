@@ -8,7 +8,7 @@ const float PI = 3.1415927;
 const float LATTICE = 96.0;
 
 // Fields on the lattice. A: shore distance, light, glow, nutrient.
-// B: flow x, flow y, leaf cover, food scent.
+// B: flow x, flow y, leaf cover, plankton scent.
 uniform sampler2D uFieldA;
 uniform sampler2D uFieldB;
 uniform sampler2D uPigments;
