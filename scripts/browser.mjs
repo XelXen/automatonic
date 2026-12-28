@@ -1,5 +1,6 @@
 // Opens the game in an installed Chrome or Edge, with a real GPU, for screenshots
 // and smoke tests. Uses its own throw-away server and profile.
+import { writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
 
@@ -14,6 +15,25 @@ async function serve(built) {
     logLevel: 'error',
   });
   return server.listen();
+}
+
+/** Saves what is on screen, as .png, .jpg or .webp, which is the smallest. */
+export async function photograph(page, path) {
+  if (!path.endsWith('.webp')) return page.screenshot({ path });
+  const png = await page.screenshot();
+  const webp = await page.evaluate(async (png) => {
+    const picture = await (await fetch(`data:image/png;base64,${png}`)).blob();
+    const bitmap = await createImageBitmap(picture);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.82 });
+    return new Promise((done) => {
+      const reader = new FileReader();
+      reader.onload = () => done(reader.result.split(',')[1]);
+      reader.readAsDataURL(blob);
+    });
+  }, png.toString('base64'));
+  writeFileSync(path, Buffer.from(webp, 'base64'));
 }
 
 export async function openGame({

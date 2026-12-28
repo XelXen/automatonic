@@ -7,7 +7,7 @@
 // Everything else is taken for the level of an ink in percent.
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { openGame } from './browser.mjs';
+import { openGame, photograph } from './browser.mjs';
 
 const [file = 'out/shot.png', ...rest] = process.argv.slice(2);
 const options = Object.fromEntries(rest.map((pair) => pair.split('=')));
@@ -33,6 +33,7 @@ try {
   await until(() => window.automatonic?.snapshot);
   const info = await page.evaluate(async (settings) => {
     const { PARTS } = await import('/src/sim/schema.ts');
+    const { partOf } = await import('/src/render/extents.ts');
     const state = await import('/src/game/state.ts');
     const game = window.automatonic;
     state.style.value = settings.style;
@@ -64,7 +65,7 @@ try {
       if (part >= 0) {
         const cells = (row) => Array.from({ length: 16 }, (_, c) => (row * 16 + c) * 8);
         const has = (row) =>
-          cells(row).some((k) => s.cells[k + 4] > 0.3 && s.cells[k + 5] % 16 === part);
+          cells(row).some((k) => s.cells[k + 4] > 0.3 && partOf(s.cells[k + 5]) === part);
         const row = Array.from({ length: s.count }, (_, r) => r).find(has) ?? 0;
         [x, y] = [s.creatures[row * 32 + 2], s.creatures[row * 32 + 3]];
       }
@@ -84,11 +85,12 @@ try {
     };
   }, settings);
   mkdirSync(dirname(file), { recursive: true });
+  if (!settings.ui) await page.addStyleTag({ content: '#app { display: none }' });
   for (const [i, view] of views.entries()) {
     await page.evaluate((view) => window.look(view), view);
     await page.waitForTimeout(250);
     const path = views.length > 1 ? file.replace('.', `-${i + 1}.`) : file;
-    await page.screenshot({ path });
+    await photograph(page, path);
     console.log(path, view);
   }
   console.log(JSON.stringify(info));

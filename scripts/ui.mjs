@@ -3,9 +3,10 @@
 //   npm run ui -- out/ui size=1600x1000 only=tray,card seed=4 skip=4000
 //
 // Without `only` it goes through all of them. recipe="Deep Winter" picks a world from the
-// cookbook instead of a seed, and skip=11250 (ticks) ends at midnight.
+// cookbook instead of a seed, skip=11250 (ticks) ends at midnight, and type=webp makes
+// smaller files. A window as small as a phone is touched with fingers.
 import { mkdirSync } from 'node:fs';
-import { openGame } from './browser.mjs';
+import { openGame, photograph } from './browser.mjs';
 
 const [folder = 'out/ui', ...rest] = process.argv.slice(2);
 const options = Object.fromEntries(rest.map((pair) => pair.split('=')));
@@ -58,13 +59,14 @@ const SCENES = {
 };
 
 /** Milliseconds until there is something to see: notes fade in, and tours get going. */
-const PATIENCE = { welcome: 3500, tour: 12_000 };
+const PATIENCE = { welcome: 3500, tour: 12_000, sketch: 3000 };
 
 mkdirSync(folder, { recursive: true });
 const { page, problems, until, close } = await openGame({
   width,
   height,
   ratio: Number(options.ratio ?? 1),
+  touch: Math.min(width, height) < 600,
 });
 try {
   await until(() => window.automatonic?.snapshot);
@@ -108,8 +110,9 @@ try {
     await page.mouse.move(width / 2 + Math.random() * 9, 60);
     await page.evaluate(`(${scene})(window.scene)`);
     await page.waitForTimeout(PATIENCE[name] ?? 1000);
-    await page.screenshot({ path: `${folder}/${name}.png` });
-    console.log(`${folder}/${name}.png`);
+    const path = `${folder}/${name}.${options.type ?? 'png'}`;
+    await photograph(page, path);
+    console.log(path);
   }
 } catch (error) {
   console.error(String(error));
