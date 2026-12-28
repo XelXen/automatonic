@@ -7,35 +7,17 @@
 use crate::brain::Action;
 use crate::events::EventKind;
 use crate::genome::MAX_CELLS;
-use crate::grid::Grid;
 use crate::math::{TAU, clamp01, lerp, sin};
 use crate::parts::{Part, knack};
 use crate::species::Diet;
 use crate::tuning::*;
 use crate::world::{Form, Hold, World};
 
-/// Cell data copied into grid order, so that neighbours in space are neighbours in
-/// memory while looking for contacts.
-pub(crate) struct Contacts {
-    grid: Grid,
-    x: Vec<f32>,
-    y: Vec<f32>,
-    r: Vec<f32>,
-}
-
 /// What a wound released, and whether it was the last one.
 #[derive(Default)]
 struct Wound {
     energy: f32,
     fatal: bool,
-}
-
-impl Default for Contacts {
-    fn default() -> Contacts {
-        // Wide enough that two of the largest cells touching are never two grid
-        // cells apart.
-        Contacts { grid: Grid::new(3.0), x: Vec::new(), y: Vec::new(), r: Vec::new() }
-    }
 }
 
 /// How far a pose correction goes per tick.
@@ -45,6 +27,8 @@ const PUSH: f32 = 0.45;
 const MAX_SPEED: f32 = 26.0;
 /// Bodies this close count as touching.
 const SKIN: f32 = 0.06;
+/// Slack around a body's outline for bending and for this tick's motion.
+const SLACK: f32 = 0.35;
 
 impl World {
     /// Turn decisions into motion.
@@ -94,60 +78,66 @@ impl World {
 
     /// Find every pair of touching cells and let them push, bite and sting.
     pub(crate) fn touch(&mut self) {
-        let mut contacts = std::mem::take(&mut self.contacts);
-        {
-            let (cells, bodies) = (&self.cells, &self.bodies);
-            let points = self.alive.iter().flat_map(|&slot| {
-                let base = slot as usize * MAX_CELLS;
-                (base..base + bodies[slot as usize].len)
-                    .filter(|&k| cells.r[k] > 0.0)
-                    .map(|k| (k as u32, cells.x[k], cells.y[k]))
-            });
-            contacts.grid.rebuild(self.arena.extent, points);
-        }
-        let Contacts { grid, x: xs, y: ys, r: rs } = &mut contacts;
-        let (first, order) = grid.order();
-        let gather = |out: &mut Vec<f32>, from: &[f32]| {
-            out.clear();
-            out.extend(order.iter().map(|&k| from[k as usize]));
-        };
-        gather(xs, &self.cells.x);
-        gather(ys, &self.cells.y);
-        gather(rs, &self.cells.r);
-
-        let n = grid.size();
-        for cy in 0..n {
-            for cx in 0..n {
-                let g = cx + cy * n;
-                let (from, to) = (first[g] as usize, first[g + 1] as usize);
-                if from == to {
-                    continue;
+        // Lent out while contacts change the creatures the grid was made from.
+        let grid = std::mem::take(&mut self.creature_grid);
+        let mut near = std::mem::take(&mut self.near);
+        for i in 0..self.alive.len() {
+            let a = self.alive[i] as usize;
+            let me = &self.creatures[a];
+            let (x, y, reach, calm) = (me.x, me.y, me.form.reach, me.form.calm);
+            let turn = self.tick + a as u64;
+            // The larger body looks for the smaller ones, so that every pair is found
+            // exactly once and nobody has to look further than twice its own size.
+            near.clear();
+            grid.around(x, y, 2.0 * reach + SLACK, |b| {
+                let o = &self.creatures[b as usize];
+                // Two plants leaning on each other can wait for their turn.
+                if calm && o.form.calm && (turn + b as u64) % TURNS != 0 {
+                    return;
                 }
-                // The rest of this grid cell and its right-hand neighbour are one
-                // contiguous run, and so are the three below.
-                let right = if cx + 1 < n { first[g + 2] as usize } else { to };
-                let below = if cy + 1 < n {
-                    let row = (cy + 1) * n;
-                    let (left, right) = (cx.max(1) - 1 + row, (cx + 1).min(n - 1) + row);
-                    first[left] as usize..first[right + 1] as usize
-                } else {
-                    0..0
-                };
-                for i in from..to {
-                    let (x, y, r) = (xs[i], ys[i], rs[i]);
-                    let owner = order[i] as usize / MAX_CELLS;
-                    for j in (i + 1..right).chain(below.clone()) {
-                        let (dx, dy) = (xs[j] - x, ys[j] - y);
-                        let gap = r + rs[j] + SKIN;
-                        let d2 = dx * dx + dy * dy;
-                        if d2 < gap * gap && order[j] as usize / MAX_CELLS != owner {
-                            self.contact(order[i] as usize, order[j] as usize, dx, dy, d2, gap);
-                        }
-                    }
+                let smaller = o.form.reach < reach || (o.form.reach == reach && (b as usize) < a);
+                let (dx, dy, gap) = (o.x - x, o.y - y, reach + o.form.reach + SLACK);
+                if smaller && dx * dx + dy * dy < gap * gap {
+                    near.push(b);
+                }
+            });
+            for &b in &near {
+                self.touch_pair(a, b as usize);
+            }
+        }
+        self.creature_grid = grid;
+        self.near = near;
+    }
+
+    fn touch_pair(&mut self, a: usize, b: usize) {
+        let (from_a, from_b) = (a * MAX_CELLS, b * MAX_CELLS);
+        let o = &self.creatures[b];
+        let (ox, oy, outline) = (o.x, o.y, o.form.reach + SLACK);
+        for i in from_a..from_a + self.bodies[a].len {
+            let (x, y, r) = (self.cells.x[i], self.cells.y[i], self.cells.r[i]);
+            let gap = r + outline;
+            if r <= 0.0 || (x - ox) * (x - ox) + (y - oy) * (y - oy) > gap * gap {
+                continue;
+            }
+            // All sixteen distances at once; the compiler turns this into SIMD.
+            let span = from_b..from_b + MAX_CELLS;
+            let xs: &[f32; MAX_CELLS] = self.cells.x[span.clone()].try_into().unwrap();
+            let ys: &[f32; MAX_CELLS] = self.cells.y[span.clone()].try_into().unwrap();
+            let rs: &[f32; MAX_CELLS] = self.cells.r[span].try_into().unwrap();
+            let mut depth = [0.0f32; MAX_CELLS];
+            for j in 0..MAX_CELLS {
+                let (dx, dy, gap) = (xs[j] - x, ys[j] - y, r + rs[j] + SKIN);
+                depth[j] = gap * gap - dx * dx - dy * dy;
+            }
+            for j in 0..self.bodies[b].len {
+                let k = from_b + j;
+                if depth[j] > 0.0 && self.cells.r[k] > 0.0 && self.cells.r[i] > 0.0 {
+                    let (dx, dy) = (self.cells.x[k] - self.cells.x[i], self.cells.y[k] - self.cells.y[i]);
+                    let gap = self.cells.r[i] + self.cells.r[k] + SKIN;
+                    self.contact(i, k, dx, dy, dx * dx + dy * dy, gap);
                 }
             }
         }
-        self.contacts = contacts;
     }
 
     /// Two cells of different bodies touch; `(dx, dy)` leads from `a` to `b`.

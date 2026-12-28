@@ -203,7 +203,7 @@ impl Genome {
     pub fn attach(&mut self, gene: Gene) -> usize {
         let n = self.len as usize;
         if n < MAX_GENES {
-            self.genes[n] = gene;
+            self.genes[n] = Gene { angle: wrap(gene.angle), ..gene };
             self.len += 1;
             n
         } else {

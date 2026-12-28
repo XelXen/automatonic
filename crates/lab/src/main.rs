@@ -354,4 +354,23 @@ fn bench(seconds: u64) {
         ticks as f64 / elapsed / 30.0,
         elapsed * 1e9 / creatures as f64
     );
+
+    let mut phases: Vec<(&str, f64)> = Vec::new();
+    let laps = 2000;
+    for _ in 0..laps {
+        let mut last = Instant::now();
+        world.tick_timed(|name| {
+            let now = Instant::now();
+            let spent = (now - last).as_secs_f64();
+            match phases.iter_mut().find(|p| p.0 == name) {
+                Some(p) => p.1 += spent,
+                None => phases.push((name, spent)),
+            }
+            last = now;
+        });
+        world.events.clear();
+    }
+    for (name, spent) in phases {
+        println!("{name:<16}{:>7.1} us per tick", spent * 1e6 / laps as f64);
+    }
 }

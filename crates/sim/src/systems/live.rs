@@ -129,6 +129,7 @@ impl World {
         f.skew = THRUST * skew / inertia.max(0.05) * 0.5;
         f.armour = (1.9 * shell * inv_mass).min(0.82);
         f.anchor = (3.0 * f.root * inv_mass).min(1.0);
+        f.calm = f.thrust + f.mouth + f.jaw + f.thorns + f.grip == 0.0;
         self.creatures[slot].form = f;
     }
 

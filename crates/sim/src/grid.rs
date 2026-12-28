@@ -1,5 +1,6 @@
 //! A uniform grid for neighbour queries, rebuilt from scratch with a counting sort.
 
+#[derive(Default)]
 pub struct Grid {
     cell: f32,
     inv: f32,

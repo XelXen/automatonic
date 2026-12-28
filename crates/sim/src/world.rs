@@ -58,6 +58,8 @@ pub struct Form {
     pub root: f32,
     /// 0 drifts with the water, 1 stands still in it.
     pub anchor: f32,
+    /// Neither moves by itself nor does anything to what it touches.
+    pub calm: bool,
 }
 
 /// A grip holding on to someone else's cell.
@@ -270,7 +272,8 @@ pub struct World {
 
     pub(crate) creature_grid: Grid,
     pub(crate) mote_grid: Grid,
-    pub(crate) contacts: crate::systems::swim::Contacts,
+    /// Scratch list of bodies near the one being looked at.
+    pub(crate) near: Vec<u32>,
 }
 
 impl World {
@@ -298,9 +301,9 @@ impl World {
             ledger: Ledger::default(),
             totals: Totals::default(),
             plankton_due: 0.0,
-            creature_grid: Grid::new(8.0),
+            creature_grid: Grid::new(5.0),
             mote_grid: Grid::new(4.0),
-            contacts: Default::default(),
+            near: Vec::new(),
         };
         world.arena.reshape(&rules);
         world.arena.update_light(&rules, 1.0, 0.0);
@@ -341,6 +344,12 @@ impl World {
     }
 
     pub fn tick(&mut self) {
+        self.tick_timed(|_| {});
+    }
+
+    /// One tick, calling `lap` with a name after each phase, for profiling.
+    #[inline]
+    pub fn tick_timed(&mut self, mut lap: impl FnMut(&'static str)) {
         self.tick += 1;
         self.climate.advance(&self.rules, DT);
         match self.tick % 8 {
@@ -357,8 +366,11 @@ impl World {
             self.ledger.seepage += self.stored_in_water() - before;
         }
 
+        lap("water");
         self.drift_motes();
+        lap("motes");
         self.index_creatures();
+        lap("index");
         for i in 0..self.alive.len() {
             let slot = self.alive[i] as usize;
             if (slot as u64 + self.tick) % TURNS == 0 {
@@ -366,12 +378,18 @@ impl World {
                 self.live(slot, DT * TURNS as f32);
             }
         }
+        lap("think and live");
         self.swim();
+        lap("swim");
         self.touch();
+        lap("touch");
         self.hold_shape();
+        lap("hold shape");
         self.eat();
+        lap("eat");
         self.clear_doomed();
         self.fate();
+        lap("rest");
     }
 
     fn repaint_light(&mut self) {
