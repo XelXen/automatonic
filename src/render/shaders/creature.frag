@@ -113,7 +113,7 @@ vec4 body() {
   float lit = dot(n, SUN) * 0.62 + 0.36 + (brush.b - 0.5) * 0.16 + (brush.r - 0.5) * 0.10;
 
   // Markings, in the body's own frame so that they swim along.
-  vec2 m = vAt.zw / max(vPlace.z, 0.3);
+  vec2 m = vAt.zw / vPlace.z;
   float kind = vLook.z * 4.0;
   float which = floor(kind);
   float strength = smoothstep(0.0, 0.18, fract(kind)) * smoothstep(1.0, 0.85, fract(kind));
@@ -131,7 +131,8 @@ vec4 body() {
     float wave = sin(m.x * 10.0 + sin(m.y * 4.0 + vLook.w * 9.0) * 0.8 + vLook.w * 6.0);
     mark = smoothstep(0.25, 0.40, wave) * smoothstep(0.08, 0.30, abs(m.y) + 0.12);
   } else if (which == 3.0) {
-    mark = smoothstep(0.30, 0.22, abs(m.y) + 0.10 * sin(m.x * 9.0)) * 0.9;
+    // A stripe along the back, slim enough to leave the family colour in charge.
+    mark = smoothstep(0.21, 0.14, abs(m.y) + 0.07 * sin(m.x * 9.0)) * 0.9;
   }
   mark *= strength;
 

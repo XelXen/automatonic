@@ -441,7 +441,11 @@ function Models({ genome }: { genome: Genome }) {
       {kept.value.map(({ id, name, genome: jarred }) => (
         <span key={id} class="kept">
           <button type="button" data-tip={name} onClick={() => start(jarred.slice(), name)}>
-            <Portrait of={id} paint={() => game.portraits.ofGenome(jarred, 128)} size={46} />
+            <Portrait
+              of={id}
+              paint={(pixels) => game.portraits.ofGenome(jarred, pixels)}
+              size={46}
+            />
           </button>
           <button
             type="button"
@@ -460,7 +464,11 @@ function Models({ genome }: { genome: Genome }) {
           data-tip={FOUNDER_NAMES[founder]}
           onClick={() => start(game.core.sketch(i, randomSeed()), FOUNDER_NAMES[founder])}
         >
-          <Portrait of={founder} paint={() => game.portraits.ofFounder(founder)} size={46} />
+          <Portrait
+            of={founder}
+            paint={(pixels) => game.portraits.ofFounder(founder, pixels)}
+            size={46}
+          />
         </button>
       ))}
     </div>

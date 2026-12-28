@@ -48,7 +48,7 @@ export function Census() {
           >
             <Portrait
               of={species.id}
-              paint={() => game.portraits.ofSpecies(species.id)}
+              paint={(pixels) => game.portraits.ofSpecies(species.id, pixels)}
               size={42}
             />
             <span class="stroke" />

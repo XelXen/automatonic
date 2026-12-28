@@ -40,7 +40,7 @@ export function Specimen() {
       <div class="sitter">
         <Portrait
           of={creature.id}
-          paint={() => game.portraits.ofGenome(creature.genome.slice(), 380)}
+          paint={(pixels) => game.portraits.ofGenome(creature.genome.slice(), pixels)}
           size={190}
         />
       </div>

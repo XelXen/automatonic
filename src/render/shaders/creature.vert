@@ -15,7 +15,7 @@ flat out ivec3 vId;
 flat out vec4 vLook;  // hue, accent hue, pattern, seed
 flat out vec4 vState; // fullness, tail beat, chew, pain
 flat out vec4 vMood;  // poison, stun, glow, shock
-flat out vec4 vPlace; // brightness, flags, radius, health
+flat out vec4 vPlace; // brightness, flags, radius (scale of the markings, for a body), health
 flat out vec3 vLight; // colour of the light that falls on it
 // Light, base, deep and ink of both pigments. Looking them up here saves every pixel
 // eight texture reads.
@@ -83,9 +83,6 @@ int fleshOf(int row, vec2 centre, vec2 heading, out vec2 low, out vec2 high) {
     low = min(low, min(at[i], at[parent]) - reach);
     high = max(high, max(at[i], at[parent]) + reach);
   }
-  float margin = 2.0 / uPx;
-  low -= margin;
-  high += margin;
   return bits;
 }
 
@@ -125,8 +122,12 @@ void main() {
   vec2 outward = heading;
   if (n == 16) {
     int flesh = fleshOf(row, centre, heading, low, high);
+    // Markings fit the flanks, or a slim body would be nothing but markings.
+    float flank = max(-low.y, high.y);
     vId = ivec3(row, -1, flesh);
-    vPlace = vec4(bright, t7.z, t6.x, 1.0);
+    vPlace = vec4(bright, t7.z, max(flank * 1.4, 0.3), 1.0);
+    low -= 2.0 / uPx;
+    high += 2.0 / uPx;
   } else {
     vec4 b = cell(row, n, 1);
     int packed = int(b.y + 0.5);
