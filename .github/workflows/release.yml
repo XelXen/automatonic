@@ -1,0 +1,66 @@
+# A tag like v1.2.0 publishes that version. Everything is built and checked once more, and
+# exactly that is what people get. AGENTS.md says how to make a release.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  # First, because it complains when tag, version and changelog do not belong together.
+  notes:
+    name: What is new
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/notes.mjs "$GITHUB_REF_NAME" > notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes
+          path: notes.md
+
+  check:
+    needs: notes
+    uses: ./.github/workflows/check.yml
+
+  publish:
+    name: Publish
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: shelf
+          pattern: app-*
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: web
+      - uses: actions/download-artifact@v8
+        with:
+          name: notes
+      - run: |
+          (cd web && zip --quiet --recurse-paths ../shelf/Automatonic-Web.zip .)
+          cd shelf
+          sha256sum * | tee SHA256SUMS.txt
+      # GitHub vouches for it that these files were built here, from this very commit.
+      - uses: actions/attest@v4
+        with:
+          subject-path: shelf/*
+      - run: |
+          gh release create "$GITHUB_REF_NAME" shelf/* --verify-tag \
+            --title "Automatonic ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

@@ -1,3 +1,5 @@
+<img src="crates/app/icons/128x128@2x.png" width="128" align="right" alt="" />
+
 # Automatonic
 
 _A drop of water on a sheet of paper. Something wakes up inside it, and the water starts
@@ -25,9 +27,9 @@ see who can cope.
   was right.
 - **Listen.** The music is the census. Common species take turns, colour is the note, and
   you can hear who is taking over.
-- **Share.** The address of the page is the recipe of the world. Whoever opens your link
-  gets the same drop, and sees the same things happen in it, down to the last bite, until
-  they interfere.
+- **Share.** The whole recipe of a world fits into one line, and on the web into its address.
+  Whoever has it gets the same drop, and sees the same things happen in it, down to the last
+  bite, until they interfere.
 
 Fifteen recipes come with it, among them a night that hardly ends, a world of teeth, a dying
 sun, and empty water that waits for your first creature. "Surprise me" has more.
@@ -38,18 +40,16 @@ sun, and empty water that waits for your first creature. "Surprise me" has more.
 
 ![The sketchbook: a tray of parts on the left, a red spotted snapper in the middle, sliders for the picked part on the right](docs/pictures/sketch.webp)
 
-## Playing it
+## Getting it
 
-You need [Node](https://nodejs.org) 22 or newer and [Rust](https://rustup.rs).
+- **Windows 10 and 11**: [Automatonic-Windows.exe](https://github.com/XelXen/automatonic/releases/latest/download/Automatonic-Windows.exe)
+- **macOS 13.3 and newer**: [Automatonic-macOS.dmg](https://github.com/XelXen/automatonic/releases/latest/download/Automatonic-macOS.dmg)
+- **Linux**: [Automatonic-Linux.AppImage](https://github.com/XelXen/automatonic/releases/latest/download/Automatonic-Linux.AppImage) or
+  [Automatonic-Linux.deb](https://github.com/XelXen/automatonic/releases/latest/download/Automatonic-Linux.deb)
 
-```sh
-npm install
-npm run dev
-```
-
-Then open <http://localhost:5317>. `npm run build` puts the finished game into `dist/`: plain
-files that any web server can host and any other page can embed. Your drops are kept in your
-browser and go nowhere.
+It costs nothing, wants no account, and never goes online. Your system will warn you that it
+does not know who made it. [Here is what to do then](docs/INSTALL.md), and how to make sure that
+the file is the right one.
 
 | Key             |                       | Key             |                              |
 | --------------- | --------------------- | --------------- | ---------------------------- |
@@ -58,6 +58,20 @@ browser and go nowhere.
 | `T`             | guided tour           | `F`             | full screen                  |
 | `0`             | the whole drop        | `H`             | hide everything but the drop |
 | `N`             | same recipe, new luck | arrows, `+` `-` | look around                  |
+
+## Building it
+
+You need [Node](https://nodejs.org) 22 or newer and [Rust](https://rustup.rs).
+
+```sh
+npm install
+npm run dev
+```
+
+Then open <http://localhost:5317>. `npm run build` puts the finished page into `dist/`: plain
+files that any web server can host and any other page can embed. `npm run app:build` makes the
+app for the system that you are using. Drops stay in your browser, or in your app, and go
+nowhere.
 
 ## What is inside
 
@@ -70,6 +84,9 @@ browser and go nowhere.
 - A painter made for this game, in WebGL 2. Creatures are drawn from formulas instead of
   pictures, so they stay sharp however close you come.
 - An interface in Preact that keeps out of the way, on desks and on phones.
+- An app that is the same page in a thin shell, made with [Tauri](https://tauri.app). The
+  installer for Windows has three megabytes, because the system already knows how to show
+  pages.
 
 To change something, start with [AGENTS.md](AGENTS.md). [docs/DESIGN.md](docs/DESIGN.md) says
 what it should feel like, [docs/BALANCE.md](docs/BALANCE.md) what keeps the food web alive,

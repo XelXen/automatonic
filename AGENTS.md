@@ -73,7 +73,7 @@ src/ui                shelf, vials, cards, sheets, sketchbook
 scripts               tools that look at the game, listen to it, and time it
 tests                 tests of the web side
 public                recipe pictures (`npm run thumbs`), icon, credits
-.github/workflows     checks for every push
+.github/workflows     checks for every push, releases for every tag
 ```
 
 Every file starts with a sentence that says what it is for.
@@ -239,6 +239,16 @@ rights of the page stand in the content security policy in `tauri.conf.json`; th
 as possible. `npm run icons` makes all icons out of `crates/app/icons/icon.svg`, and the
 pictures in the installer.
 
+### Making a release
+
+A tag makes a release ([0019](docs/adr/0019-releases.md)). On `main`, when CI is green:
+
+1. Add what is new to `CHANGELOG.md`, for players, under `## 1.1.0 (date)`, and commit it.
+2. `npm version 1.1.0 -m "chore: version %s"` changes `package.json`, commits and tags.
+3. `git push --follow-tags`. A quarter of an hour later the release is there.
+
+If a job fails, nothing has been published. Mend it, and use the next number.
+
 ## Looking at it
 
 | Command                                                    | Makes                                          |
@@ -297,6 +307,8 @@ It is complete and playable. What has not been done:
 - People have only played it on Windows, in Chromium and in the app. On macOS and Linux nobody
   but `--check` has seen the app. Firefox, Safari and real phones should work, but nobody has
   tried.
+- The app is not signed with a certificate, so Windows and macOS warn about it
+  ([0019](docs/adr/0019-releases.md)).
 - The music was composed by looking at its loudness and its spectrum. Somebody with ears
   should have a say.
 - Creatures from the sketchbook stay in their jar. A link like those for recipes would let
