@@ -47,7 +47,7 @@ const PATTERN_WORDS = [
   [],
   ['Spotted', 'Dappled', 'Freckled', 'Speckled'],
   ['Striped', 'Banded', 'Tabby', 'Ringed'],
-  ['Masked', 'Saddled', 'Painted', 'Two-toned'],
+  ['Lined', 'Saddled', 'Painted', 'Two-toned'],
 ] as const;
 
 const PLAIN = [
