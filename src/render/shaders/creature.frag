@@ -307,8 +307,9 @@ vec4 heart(vec2 q, vec2 at) {
   float beat = fract(uTime * rate + vLook.w * 9.0);
   float pulse = exp(-beat * 5.0) + 0.6 * exp(-sq((beat - 0.28) * 9.0));
   float glow = exp(-l * l * 3.2) * (0.35 + 0.40 * pulse) * smoothstep(0.02, 0.5, vState.x);
-  vec3 warm = mix(vec3(1.0, 0.80, 0.42), b.light, 0.35);
-  return vec4(warm * glow * mix(0.36, 1.10, uNight), 0.0);
+  // Its light is added to a body that is bright already, so a little goes a long way.
+  vec3 warm = mix(vec3(1.0, 0.72, 0.36), a.light, 0.40);
+  return vec4(warm * glow * mix(0.34, 0.52, uNight), 0.0);
 }
 
 vec4 mouth(vec2 q) {
