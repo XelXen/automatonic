@@ -14,6 +14,7 @@ use automatonic_sim::{World, main_diet};
 const HELP: &str = "\
 cargo lab watch  [seed] [minutes] [ink=level ...]   one world, minute by minute
 cargo lab survey [worlds] [minutes] [ink=level ...] many worlds in parallel
+cargo lab taste  [worlds] [minutes]                 recipes from stdin, see `npm run taste`
 cargo lab fates  [seed] [minutes] [ink=level ...]   who dies of what
 cargo lab bench  [seconds]                          ticks per second
 cargo lab hash   [seed] [minutes]                   fingerprint of a run
@@ -31,6 +32,7 @@ fn main() {
     match plain.first().copied() {
         Some("watch") => watch(number(1, 1), number(2, 20), levels),
         Some("survey") => survey(number(1, 16), number(2, 20), levels),
+        Some("taste") => taste(number(1, 3), number(2, 14)),
         Some("fates") => fates(number(1, 1), number(2, 12), levels),
         Some("bench") => bench(number(1, 5)),
         Some("hash") => {
@@ -292,6 +294,59 @@ fn survey(worlds: u64, total: u64, levels: Levels) {
         deaths[2] / all,
         start.elapsed().as_secs_f32()
     );
+}
+
+/// Try recipes, one per line, as in `42 First Drop: sun=0.7 jaw=0.2`. The first world has
+/// the seed of the recipe, because that is the one that everybody will see.
+fn taste(worlds: u64, total: u64) {
+    let recipes: Vec<(u64, String, Levels)> = std::io::stdin()
+        .lines()
+        .map(|line| {
+            let line = line.expect("recipes are text");
+            let (head, inks) = line.split_once(':').expect("expected `seed name: ink=level ...`");
+            let (seed, name) = head.split_once(' ').expect("expected a seed and a name");
+            let inks: Vec<&str> = inks.split_whitespace().collect();
+            (seed.parse().expect("expected a seed"), name.to_string(), parse_levels(&inks))
+        })
+        .collect();
+    let reports = in_parallel(recipes.len() as u64 * worlds, |i| {
+        let (seed, _, levels) = &recipes[(i / worlds) as usize];
+        study(seed + 1000 * (i % worlds), total, *levels)
+    });
+    let names: String = DIET_NAMES.iter().map(|d| format!("{:>9}", &d[..d.len().min(8)])).collect();
+    println!("means over the last {} of {total} min, lowest minute in brackets", total - total / 2);
+    println!("{:<14} {:>5}{names}  >=5 top% cells speed", "", "alive");
+    let share = |group: &[Report], p: usize| {
+        group.iter().map(|r| r.mean.parts[p]).sum::<f32>() / group.len() as f32
+    };
+    let groups: Vec<&[Report]> = reports.chunks(worlds as usize).collect();
+    for ((_, name, _), group) in recipes.iter().zip(&groups) {
+        for (i, r) in group.iter().enumerate() {
+            let diets: String = (0..DIETS)
+                .map(|d| format!("{:>9}", format!("{:.0}({})", r.diets[d], r.lows[d])))
+                .collect();
+            println!(
+                "{:<14} {:>5.0}{diets} {:>4.1} {:>4.0} {:>5.1} {:>5.2}",
+                if i == 0 { name } else { "" },
+                r.alive,
+                r.settled,
+                r.top * 100.0,
+                r.mean.cells,
+                r.mean.speed
+            );
+        }
+        // What sets these creatures apart from those of the first recipe.
+        let mut changes: Vec<(f32, usize)> =
+            (1..PART_COUNT).map(|p| (share(group, p) - share(groups[0], p), p)).collect();
+        changes.sort_by(|a, b| b.0.abs().total_cmp(&a.0.abs()));
+        let words: Vec<String> = changes
+            .iter()
+            .take(6)
+            .filter(|c| c.0.abs() > 0.05)
+            .map(|(change, p)| format!("{} {:+.0}", SPECS[*p].name, change * 100.0))
+            .collect();
+        println!("{:<14}   {}", "", words.join("  "));
+    }
 }
 
 /// Deaths by diet and cause, and what the average member of each guild is like.

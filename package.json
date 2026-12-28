@@ -18,6 +18,7 @@
     "shot": "node scripts/shot.mjs",
     "sheet": "node scripts/sheet.mjs",
     "ui": "node scripts/ui.mjs",
+    "taste": "node scripts/taste.mjs",
     "listen": "node scripts/listen.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
