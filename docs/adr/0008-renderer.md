@@ -27,4 +27,5 @@ not run everywhere yet.
 - A new body part needs a painter in `creature.frag` and an entry in the table of extents
   (`extents.ts`), which tells how far its drawing reaches beyond its cell.
 - The fragment shader is large. Compiling it is the longest part of starting the game.
-- When frames take too long the resolution goes down before anything else does.
+- When frames take too long the resolution goes down before anything else does; see
+  [0016](0016-pixels.md).

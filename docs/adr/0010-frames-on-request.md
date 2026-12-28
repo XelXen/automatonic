@@ -20,9 +20,12 @@ The page has a second instance of the core for its own use: portraits, and the s
 
 ## Consequences
 
-- Speed is only a number of ticks per frame. *As fast as possible* is a number that is
+- Speed is only a number of ticks per frame. _As fast as possible_ is a number that is
   never reached within the time allowed.
 - When the machine is too slow, the world runs slower, but smoothly.
+- The worker calls the core once per tick, not once per frame. Browsers replace the quick
+  first version of WebAssembly code by the optimised one only between calls, so a single
+  long call would stay slow to the end.
 - The picture is one tick behind the simulation. Nobody notices.
 - No `SharedArrayBuffer`, and so no special HTTP headers: the game can be hosted anywhere,
   even as plain files.

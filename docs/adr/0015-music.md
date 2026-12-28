@@ -23,5 +23,5 @@ All sounds are synthesised with Web Audio (`instruments.ts`).
 
 - One can hear a species take over.
 - No samples to load or to license.
-- `score.ts` is pure and tested. How it *sounds* cannot be tested, but `npm run listen`
+- `score.ts` is pure and tested. How it _sounds_ cannot be tested, but `npm run listen`
   records and draws it.
