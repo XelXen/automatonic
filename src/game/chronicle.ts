@@ -4,6 +4,7 @@
  */
 import { DAY_SECONDS } from '../sim/schema';
 import { article, plural } from './names';
+import { whatChanged } from './parts';
 import type { Species, SpeciesBook } from './species';
 
 export type Topic = 'arrival' | 'split' | 'end' | 'record' | 'peril' | 'hand';
@@ -19,7 +20,10 @@ export interface Entry {
 }
 
 /** A species is worth mentioning once it has this many members. */
-const NOTABLE = 6;
+const NOTABLE = 12;
+/** An end is worth mentioning when there were this many of them once, or they lasted. */
+const MISSED = 25;
+const LONG_LIVED = 6 * DAY_SECONDS;
 const MILESTONES = [100, 250, 500, 1000, 2000, 3000];
 const MAX_ENTRIES = 400;
 
@@ -100,8 +104,10 @@ export class Chronicle {
       if (s.count >= NOTABLE && !told.has(s.id)) {
         told.add(s.id);
         const parent = book.all.get(s.parent);
-        const from = parent ? ` have split from the ${plural(parent.name)}.` : ' have appeared.';
-        this.write(time, 'split', `The ${plural(s.name)}${from}`, s.id);
+        const from = parent
+          ? ` have split from the ${plural(parent.name)}. ${whatChanged(parent, s)}`
+          : ' have appeared.';
+        this.write(time, 'split', `The ${plural(s.name)}${from}`.trim(), s.id);
       }
       if (told.has(s.id) && s.peak >= 20 && s.count <= 2 && !worried.has(s.id)) {
         worried.add(s.id);
@@ -116,9 +122,10 @@ export class Chronicle {
       if (s && !s.extinct) continue;
       told.delete(id);
       worried.delete(id);
-      if (!s || s.peak < NOTABLE) continue;
-      const lasted = span(s.seen - s.born);
-      this.write(time, 'end', `The last ${s.name} is gone. They lasted ${lasted}.`, id);
+      if (!s || (s.peak < MISSED && s.seen - s.born < LONG_LIVED)) continue;
+      const lasted = `They lasted ${span(s.seen - s.born)}`;
+      const once = s.peak >= 2 * MISSED ? `, and there were ${s.peak} of them once` : '';
+      this.write(time, 'end', `The last ${s.name} is gone. ${lasted}${once}.`, id);
     }
 
     const first = book.living[0];

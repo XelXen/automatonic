@@ -1,9 +1,10 @@
 /** The books that are kept about a drop: species, chronicle and family river. */
 import { expect, test } from 'vitest';
 import { Chronicle } from '../src/game/chronicle';
+import { whatChanged } from '../src/game/parts';
 import { bands, River } from '../src/game/river';
 import { SpeciesBook } from '../src/game/species';
-import { SPECIES_FLOATS } from '../src/sim/schema';
+import { PARTS, type PartName, SPECIES_FLOATS } from '../src/sim/schema';
 
 /** A species table as the core writes it: id, parent and head count. */
 function table(...rows: [id: number, parent: number, count: number, peak?: number][]) {
@@ -42,13 +43,32 @@ test('the chronicle only mentions what amounts to something', () => {
   // Founders are not introduced one by one.
   expect(at(0, [1, 0, 8])).toEqual(['record']);
   expect(at(10, [1, 0, 20], [2, 1, 1])).toEqual([]);
-  expect(at(20, [1, 0, 20], [2, 1, 7])).toEqual(['split']);
+  expect(at(20, [1, 0, 20], [2, 1, 14])).toEqual(['split']);
   expect(chronicle.entries.at(-1)!.text).toContain(' have split from the ');
   expect(at(30, [2, 1, 30], [1, 0, 2, 25])).toEqual(['peril']);
   expect(at(40, [2, 1, 30])).toEqual(['end']);
+  expect(chronicle.entries.at(-1)!.text).toMatch(/is gone\. They lasted less than a day\.$/);
   // Known only by a single member: not worth the ink.
   expect(at(50, [2, 1, 30], [3, 2, 1])).toEqual([]);
   expect(at(60, [2, 1, 30])).toEqual([]);
+});
+
+test('a split says what is new', () => {
+  const looks = (parts: Partial<Record<PartName, number>>) => ({
+    hue: 0,
+    pattern: 0,
+    diet: 'light' as const,
+    extents: PARTS.map(({ name }) => parts[name] ?? 0),
+  });
+  const plain = looks({ heart: 0.5, eye: 0.5, leaf: 1 });
+  const change = (to: Parameters<typeof looks>[0]) => whatChanged(plain, looks(to));
+  expect(change({ heart: 0.5, eye: 0.5, leaf: 1, lamp: 0.4 })).toBe('They grew a lamp.');
+  expect(change({ heart: 0.5, leaf: 1 })).toBe('They lost their eyes.');
+  expect(change({ heart: 0.5, leaf: 1, shell: 0.5, root: 0.5 })).toBe(
+    'They traded their eyes for a shell and roots.',
+  );
+  expect(change({ heart: 0.5, eye: 0.5, leaf: 1.4 })).toBe('They grew bigger.');
+  expect(change({ heart: 0.5, eye: 0.5, leaf: 1.02 })).toBe('');
 });
 
 test('a loaded chronicle does not repeat itself', () => {
