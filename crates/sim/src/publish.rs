@@ -11,7 +11,6 @@ use crate::genome::{Genome, MAX_CELLS};
 use crate::math::clamp01;
 use crate::parts::{Layer, PART_COUNT, Part};
 use crate::species::{DIETS, Species};
-use crate::systems::live::main_diet;
 use crate::world::{Pose, World};
 
 pub const CREATURE_FLOATS: usize = 32;
@@ -244,7 +243,7 @@ impl World {
                 s.generation as f32,
                 f32::from_bits(s.born as u32),
                 s.kills as f32,
-                main_diet(s) as usize as f32,
+                s.livelihood() as usize as f32,
                 s.specimen.hue,
                 s.specimen.accent,
                 s.specimen.pattern,
@@ -280,7 +279,7 @@ impl World {
             cr.poison,
             form.armour,
             self.speed_through_water(slot),
-            main_diet(self.species.get(cr.species)) as usize as f32,
+            self.species.get(cr.species).livelihood() as usize as f32,
         ]);
         out.extend_from_slice(&cr.diet);
         out.extend_from_slice(&cr.senses);

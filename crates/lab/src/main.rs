@@ -7,11 +7,11 @@ mod trial;
 
 use std::time::Instant;
 
+use automatonic_sim::World;
 use automatonic_sim::events::EventKind;
 use automatonic_sim::inks::{DEFAULT_LEVELS, INK_KEYS, Levels};
 use automatonic_sim::parts::{PART_COUNT, SPECS};
 use automatonic_sim::species::{DIET_NAMES, DIETS};
-use automatonic_sim::{World, main_diet};
 use census::{Census, census};
 use survey::{survey, taste};
 use trial::trial;
@@ -129,7 +129,7 @@ fn watch(seed: u64, total: u64, levels: Levels) {
             "#{:<5} x{:<4} {:<8} gen {:<4} kills {:<5} {}",
             s.id,
             s.count,
-            DIET_NAMES[main_diet(s) as usize],
+            DIET_NAMES[s.main_diet() as usize],
             s.generation,
             s.kills,
             parts[1..].join(" ")
@@ -148,7 +148,7 @@ fn fates(seed: u64, total: u64, levels: Levels) {
     for _ in 0..(total - total / 3) * 60 * 30 {
         // Species of the dead may be gone after the tick, so note diets beforehand.
         let diets: Vec<(u32, usize)> =
-            world.species.living().map(|s| (s.id, main_diet(s) as usize)).collect();
+            world.species.living().map(|s| (s.id, s.main_diet() as usize)).collect();
         world.tick();
         for e in &world.events.list {
             let of = |id: u32| diets.iter().find(|d| d.0 == id).map(|d| d.1);
@@ -169,7 +169,7 @@ fn fates(seed: u64, total: u64, levels: Levels) {
     for d in 0..DIETS {
         let members: Vec<usize> = (0..world.creatures.len())
             .filter(|&i| world.creatures[i].alive)
-            .filter(|&i| main_diet(world.species.get(world.creatures[i].species)) as usize == d)
+            .filter(|&i| world.species.get(world.creatures[i].species).main_diet() as usize == d)
             .collect();
         let n = members.len().max(1) as f32;
         let mean = |f: &dyn Fn(usize) -> f32| members.iter().map(|i| f(*i)).sum::<f32>() / n;

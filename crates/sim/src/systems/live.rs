@@ -7,7 +7,7 @@ use crate::founders::{FOUNDERS, Founder};
 use crate::genome::{Genome, MAX_CELLS};
 use crate::math::{clamp01, lerp, normalize_or};
 use crate::parts::{Part, SPECS, knack};
-use crate::species::{DIETS, Diet, Species};
+use crate::species::{DIETS, Diet};
 use crate::tuning::*;
 use crate::world::{Form, SOIL_ENERGY, World};
 
@@ -525,7 +525,7 @@ impl World {
     fn pick_stranger(&mut self) -> Founder {
         let mut have = [0.0f32; DIETS];
         for s in self.species.living() {
-            have[main_diet(s) as usize] += s.count as f32;
+            have[s.main_diet() as usize] += s.count as f32;
         }
         let unit = self.arena.area / 1000.0;
         let flesh =
@@ -594,18 +594,3 @@ impl World {
 
 /// Tick at which the first hunters arrive in a new world.
 const FIRST_HUNT: u64 = 45 * 30;
-
-/// What a species mostly lives on.
-pub fn main_diet(species: &Species) -> Diet {
-    use Diet::*;
-    let all = [Light, Plankton, Leaves, Flesh, Carrion, Soil, Siphon];
-    let mut best = Light;
-    let mut most = -1.0;
-    for d in all {
-        if species.diet[d as usize] > most {
-            most = species.diet[d as usize];
-            best = d;
-        }
-    }
-    best
-}

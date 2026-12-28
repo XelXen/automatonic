@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
 import { article, type Looks, mix, nameSpecies, plural } from '../src/game/names';
+import { levelsOf } from '../src/game/recipe';
+import { SpeciesBook } from '../src/game/species';
 import { PARTS } from '../src/sim/schema';
+import { loadCore } from './core';
 
 const looks = (change: Partial<Looks> = {}, parts: Record<string, number> = {}): Looks => ({
   hue: 0.1,
@@ -36,6 +39,25 @@ test('what is new gets into the name', () => {
   const child = looks({}, { leaf: 2, volt: 0.5 });
   const { name } = nameSpecies(9, child, parent, new Set());
   expect(name).toMatch(/^(Sparking|Crackling|Thundering|Static) Clover$/);
+});
+
+test('it makes no difference whether we meet somebody before breakfast', async () => {
+  const core = await loadCore();
+  const [early, late] = [new SpeciesBook(), new SpeciesBook()];
+  for (const seed of [6, 7, 8]) {
+    core.create(seed, levelsOf({}));
+    early.clear(seed);
+    late.clear(seed);
+    early.learn(core.species(), 0);
+    core.tick(600);
+    late.learn(core.species(), 20);
+    // Founders, that is: their children were not there yet.
+    const both = late.living.filter(({ id }) => early.all.has(id));
+    expect(both.length).toBeGreaterThan(15);
+    const same = both.filter(({ id, noun }) => early.all.get(id)!.noun === noun);
+    // Somebody may live on something that nobody would have expected.
+    expect(same.length / both.length).toBeGreaterThan(0.85);
+  }
 });
 
 test('plurals and articles', () => {

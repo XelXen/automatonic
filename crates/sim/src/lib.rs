@@ -20,6 +20,5 @@ mod systems;
 pub mod tuning;
 pub mod world;
 
-pub use systems::live::main_diet;
 pub use systems::sense::eye_shape;
 pub use world::World;

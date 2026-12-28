@@ -5,7 +5,7 @@
 //! that already looks like it.
 
 use crate::genome::{Body, Genome};
-use crate::parts::PART_COUNT;
+use crate::parts::{PART_COUNT, Part};
 
 /// Difference at which two bodies count as different species.
 const THRESHOLD: f32 = 0.62;
@@ -75,6 +75,49 @@ pub struct Species {
     /// Energy its members have eaten, by source. Fades, so it follows the times.
     pub diet: [f32; DIETS],
     pub kills: u32,
+}
+
+impl Species {
+    /// What its members mostly live on. Light, if nobody has eaten anything yet.
+    pub fn main_diet(&self) -> Diet {
+        use Diet::*;
+        let all = [Light, Plankton, Leaves, Flesh, Carrion, Soil, Siphon];
+        let mut best = Light;
+        let mut most = -1.0;
+        for d in all {
+            if self.diet[d as usize] > most {
+                most = self.diet[d as usize];
+                best = d;
+            }
+        }
+        best
+    }
+
+    /// The same for telling people about it: before the first meal, this is what the
+    /// body looks as if it was going to live on.
+    pub fn livelihood(&self) -> Diet {
+        if self.diet.iter().any(|&eaten| eaten > 0.0) {
+            return self.main_diet();
+        }
+        let body = self.specimen.develop();
+        let sum = |part: Part, worth: fn(f32) -> f32| -> f32 {
+            let cells = (0..body.len).filter(|&i| body.part[i] == part);
+            cells.map(|i| body.radius[i] * body.radius[i] * worth(body.tune[i])).sum()
+        };
+        let leaf = sum(Part::Leaf, |_| 1.0);
+        // The last one wins a tie, so a body without any of these counts as a plant.
+        let promises = [
+            (Diet::Plankton, sum(Part::Mouth, |tune| 1.0 - tune)),
+            (Diet::Leaves, sum(Part::Mouth, |tune| tune)),
+            (Diet::Flesh, sum(Part::Jaw, |tune| 1.0 - tune)),
+            (Diet::Carrion, sum(Part::Jaw, |tune| tune)),
+            (Diet::Soil, if leaf > 0.0 { 0.0 } else { sum(Part::Root, |_| 1.0) }),
+            (Diet::Siphon, sum(Part::Grip, |_| 1.0)),
+            (Diet::Light, leaf),
+        ];
+        let best = promises.into_iter().max_by(|a, b| a.1.total_cmp(&b.1));
+        best.map_or(Diet::Light, |(diet, _)| diet)
+    }
 }
 
 #[derive(Default)]
@@ -181,10 +224,9 @@ impl Registry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::founders::Founder;
+    use crate::founders::{FOUNDERS, Founder};
     use crate::genome::MutationRules;
     use crate::math::Rng;
-    use crate::parts::Part;
 
     const RULES: MutationRules =
         MutationRules { rate: 1.0, symmetry: 1.0, max_cells: 16, parts: [1.0; PART_COUNT] };
@@ -217,6 +259,21 @@ mod tests {
         assert_eq!(registry.recognise(&sipper, &sipper.develop()), Some(slot));
         let snail = Founder::Snail.genome(&mut rng, 1.0, &RULES);
         assert_eq!(registry.recognise(&snail, &snail.develop()), None);
+    }
+
+    /// The game names species the moment they appear, often before their first meal.
+    #[test]
+    fn bodies_give_away_what_they_will_live_on() {
+        // Drifters are thrown together at random, so nobody can tell.
+        for sort in FOUNDERS.iter().filter(|sort| sort.founder != Founder::Drifter) {
+            for seed in 0..40 {
+                let g = sort.founder.genome(&mut Rng::new(seed), 1.0, &RULES);
+                let mut registry = Registry::new();
+                let slot = registry.found(&g, &g.develop(), 0, 0);
+                let guess = registry.get(slot).livelihood();
+                assert_eq!(guess, sort.diet, "{} of seed {seed}", sort.name);
+            }
+        }
     }
 
     #[test]

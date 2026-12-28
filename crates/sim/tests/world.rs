@@ -161,7 +161,6 @@ fn nothing_swims_without_tails_or_fins() {
 /// and more than a handful of species, still there after eight minutes.
 #[test]
 fn the_default_drop_stays_alive() {
-    use automatonic_sim::main_diet;
     use automatonic_sim::species::Diet;
 
     let worlds: Vec<World> = std::thread::scope(|scope| {
@@ -172,7 +171,7 @@ fn the_default_drop_stays_alive() {
     let mut hunted = 0;
     for w in &worlds {
         let of = |diet: Diet| {
-            w.species.living().filter(|s| main_diet(s) == diet).map(|s| s.count).sum::<u32>()
+            w.species.living().filter(|s| s.main_diet() == diet).map(|s| s.count).sum::<u32>()
         };
         assert!(of(Diet::Light) >= 40, "seed {}: {} plants", w.seed, of(Diet::Light));
         assert!(of(Diet::Plankton) >= 30, "seed {}: {} sippers", w.seed, of(Diet::Plankton));

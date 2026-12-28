@@ -1,8 +1,8 @@
 //! Counting heads: what lives in a world right now.
 
+use automatonic_sim::World;
 use automatonic_sim::parts::PART_COUNT;
 use automatonic_sim::species::DIETS;
-use automatonic_sim::{World, main_diet};
 
 pub struct Census {
     pub alive: usize,
@@ -21,7 +21,7 @@ pub struct Census {
 pub fn census(world: &World) -> Census {
     let mut by_diet = [0; DIETS];
     for s in world.species.living() {
-        by_diet[main_diet(s) as usize] += s.count;
+        by_diet[s.main_diet() as usize] += s.count;
     }
     let living: Vec<usize> =
         (0..world.creatures.len()).filter(|i| world.creatures[*i].alive).collect();
