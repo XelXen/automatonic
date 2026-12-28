@@ -6,9 +6,9 @@
  */
 import type { GenomeData } from './core';
 import type { Frame, Request, Response } from './protocol';
+import { TICKS_PER_SECOND } from './schema';
 import { Snapshot } from './snapshot';
 
-const TICKS_PER_SECOND = 30;
 /** Longest the worker may spend on one frame before it has to report. */
 const BUDGET_MS = 30;
 /** Stands for "as fast as this machine can". */
@@ -17,7 +17,6 @@ export const FLAT_OUT = Number.POSITIVE_INFINITY;
 export interface Listener {
   /** A new frame starts playing. */
   frame(snapshot: Snapshot, frame: Frame): void;
-  loaded?(ok: boolean, levels: Float32Array): void;
   crashed?(message: string): void;
 }
 
@@ -27,6 +26,8 @@ export class Simulation {
   /** Simulated seconds per real second, as measured. */
   measured = 0;
   private speed = 1;
+  /** Counts the worlds we have been in. */
+  private world = 0;
   private worker: Worker;
   private waiting: Frame | null = null;
   private asked = false;
@@ -57,10 +58,9 @@ export class Simulation {
 
   private receive(message: Response) {
     if (message.type === 'frame') {
-      this.waiting = message;
       this.asked = false;
-    } else if (message.type === 'loaded') {
-      this.listener.loaded?.(message.ok, message.levels);
+      if (message.world === this.world) this.waiting = message;
+      else this.spare = message.packed.buffer;
     } else if (message.type === 'reply') {
       this.replies.get(message.reply)?.(message.value);
       this.replies.delete(message.reply);
@@ -89,13 +89,19 @@ export class Simulation {
     this.send({ type: 'create', seed, levels });
   }
 
+  /** Continue a saved world. `ok` is false when the save cannot be read. */
   load(data: Uint8Array) {
     this.restart();
-    this.send({ type: 'load', data });
+    return this.ask<{ ok: boolean; levels: Float32Array }>((reply) => ({
+      type: 'load',
+      data,
+      reply,
+    }));
   }
 
-  /** Forget frames of the previous world. */
+  /** Leave the previous world, together with any frame of it that is on its way. */
   private restart() {
+    this.world++;
     this.waiting = null;
     this.progress = 1;
     this.recent = [];
@@ -123,7 +129,8 @@ export class Simulation {
     this.asked = true;
     const spare = this.spare;
     this.spare = undefined;
-    this.send({ type: 'step', ticks, budget: BUDGET_MS, spare }, spare ? [spare] : []);
+    const { world } = this;
+    this.send({ type: 'step', world, ticks, budget: BUDGET_MS, spare }, spare ? [spare] : []);
   }
 
   /** Let `dt` seconds of real time pass. */

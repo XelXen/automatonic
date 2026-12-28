@@ -98,7 +98,8 @@ export class Painter {
 
   private readonly splitA = new Float32Array(GRID * GRID * 4);
   private readonly splitB = new Float32Array(GRID * GRID * 4);
-  private night = 0;
+  /** How dark the picture is right now, 0 to 1. */
+  night = 0;
   private ratio = 1;
   /** Screen pixels per pixel of the scene. */
   private zoom = 1;
@@ -217,6 +218,7 @@ export class Painter {
       uNight: place === this.world ? this.night : 0,
       uSunGain: place.sunGain,
       uPixel: this.style === 'pixel' ? 1 : 0,
+      uIntro: moment.intro ?? 1,
     };
   }
 
@@ -343,7 +345,7 @@ export class Painter {
     this.scene.bind();
     gl.disable(gl.BLEND);
     this.programs.water.use();
-    this.programs.water.set({ ...common, uCold: place.cold, uIntro: moment.intro });
+    this.programs.water.set({ ...common, uCold: place.cold });
     this.programs.water.textures({
       ...shared,
       uStains: sketching ? this.blank : this.stains[0].texture,

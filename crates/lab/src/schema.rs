@@ -13,6 +13,7 @@ use automatonic_sim::inks::{DEFAULT_LEVELS, INK_DOCS, INK_KEYS};
 use automatonic_sim::parts::SPECS;
 use automatonic_sim::publish::*;
 use automatonic_sim::species::DIET_NAMES;
+use automatonic_sim::tuning::DT;
 
 pub const PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/sim/schema.ts");
 
@@ -47,6 +48,7 @@ pub fn generate() -> String {
         ("GENE_FLOATS", GENE_FLOATS),
         ("HIDDEN", HIDDEN),
         ("BRAIN_WEIGHTS", WEIGHTS),
+        ("TICKS_PER_SECOND", (1.0 / DT).round() as usize),
         ("DAY_SECONDS", DAY_SECONDS as usize),
         ("YEAR_SECONDS", YEAR_SECONDS as usize),
     ] {

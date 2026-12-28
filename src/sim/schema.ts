@@ -20,6 +20,7 @@ export const GENOME_HEADER = 12;
 export const GENE_FLOATS = 6;
 export const HIDDEN = 8;
 export const BRAIN_WEIGHTS = 520;
+export const TICKS_PER_SECOND = 30;
 export const DAY_SECONDS = 150;
 export const YEAR_SECONDS = 480;
 

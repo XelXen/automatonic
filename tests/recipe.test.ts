@@ -1,0 +1,24 @@
+import { expect, test } from 'vitest';
+import { decode, encode, inksOf, levelsOf, USUAL } from '../src/game/recipe';
+
+test('the usual drop is just a seed', () => {
+  expect(encode({ seed: 42, inks: inksOf(USUAL) })).toBe('seed=42');
+});
+
+test('a recipe survives being written down', () => {
+  const recipe = { seed: 1234, inks: { sun: 0.8, jaw: 0, night: 1 } };
+  expect(decode(encode(recipe))).toEqual(recipe);
+  expect(decode(`#${encode(recipe)}`)).toEqual(recipe);
+  expect(inksOf(levelsOf(recipe.inks))).toEqual(recipe.inks);
+});
+
+test('nonsense in a link is ignored', () => {
+  expect(decode('')).toBeNull();
+  expect(decode('#about')).toBeNull();
+  expect(decode('seed=-3')).toBeNull();
+  expect(decode('seed=x&sun=80')).toBeNull();
+  expect(decode('seed=7&sun=900&jaw=&tail=fast&nothing=5&night=-4')).toEqual({
+    seed: 7,
+    inks: { sun: 1, night: 0 },
+  });
+});

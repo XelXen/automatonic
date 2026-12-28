@@ -20,7 +20,7 @@ function post(message: Response, transfer: Transferable[] = []) {
   self.postMessage(message, transfer);
 }
 
-function step(ticks: number, budget: number, spare?: ArrayBuffer) {
+function step({ world, ticks, budget, spare }: Extract<Request, { type: 'step' }>) {
   const start = performance.now();
   // Large batches run in slices so that a crowded world slows down gracefully
   // instead of freezing the picture.
@@ -38,6 +38,7 @@ function step(ticks: number, budget: number, spare?: ArrayBuffer) {
   if (due) speciesSent = now;
   const frame: Response = {
     type: 'frame',
+    world,
     packed,
     ticks: done,
     spent: now - start,
@@ -56,12 +57,16 @@ function handle(request: Request) {
     case 'load': {
       const ok = core.load(request.data);
       speciesSent = 0;
-      return post({ type: 'loaded', ok, levels: core.levels() });
+      return post({
+        type: 'reply',
+        reply: request.reply,
+        value: { ok, levels: core.levels() },
+      });
     }
     case 'level':
       return core.setLevel(request.ink, request.level);
     case 'step':
-      return step(request.ticks, request.budget, request.spare);
+      return step(request);
     case 'skip':
       return core.tick(request.ticks);
     case 'watch':

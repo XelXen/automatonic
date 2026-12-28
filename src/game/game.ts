@@ -1,82 +1,275 @@
 /**
- * Puts the pieces together: the simulation that runs, the painter that shows it and
- * the camera in between. Knows nothing about buttons and panels; the interface reads
- * and writes through `state.ts`.
+ * Puts the pieces together: the simulation that runs, the painter that shows it, the
+ * camera in between, and the books that are kept about it. Panels and buttons never
+ * touch any of those directly; they read `state.ts` and call methods here.
  */
+import { batch } from '@preact/signals';
 import { Camera } from '../render/camera';
 import { type Circle, Effects } from '../render/effects';
 import { Painter } from '../render/painter';
+import { Core } from '../sim/core';
 import type { Frame } from '../sim/protocol';
-import { CREATURE_FLOATS, SPECIES_FLOATS } from '../sim/schema';
+import { CREATURE_FLOATS, EVENT_FLOATS, EVENTS, TICKS_PER_SECOND } from '../sim/schema';
 import { Simulation } from '../sim/simulation';
-import { CREATURE, type Snapshot } from '../sim/snapshot';
+import { CREATURE, HEADER, pack, Snapshot } from '../sim/snapshot';
+import { Chronicle, type Entry } from './chronicle';
+import { mood, readCreature } from './creature';
+import { closeScale, Director } from './director';
+import type { Genome } from './genome';
+import { Portraits } from './portraits';
+import { decode, encode, inksOf, levelsOf, type Recipe, randomSeed } from './recipe';
+import { type Moment, River } from './river';
+import { type Species, SpeciesBook } from './species';
+import * as state from './state';
+import { keep, recall } from './storage';
 
-const TICK = 1 / 30;
+/** Seconds the drop needs to soak into the paper. */
+const INTRO = 4.2;
+const SAVE_EVERY = 20;
+const DROP = 'drop';
+
+interface SavedDrop {
+  data: Uint8Array;
+  seed: number;
+  name: string;
+  species: Species[];
+  entries: Entry[];
+  moments: Moment[];
+  interval: number;
+}
+
+export type Observer = (snapshot: Snapshot, frame: Frame) => void;
 
 export class Game {
   readonly camera = new Camera();
   readonly effects = new Effects();
+  readonly book = new SpeciesBook();
+  readonly history = new Chronicle();
+  readonly river = new River();
   readonly painter: Painter;
+  readonly director = new Director(this.camera);
   sim!: Simulation;
+  /** A core of our own, for growing and drawing genomes outside the world. */
+  core!: Core;
+  portraits!: Portraits;
   snapshot: Snapshot | null = null;
+  /** Seconds since the page opened. */
   time = 0;
   intro = 1;
-  /** Id of the creature the camera stays with, or 0. */
+  /** Creature the camera stays with, or 0. */
   following = 0;
-  frames = 0;
-  private hues = new Map<number, number>();
   private last = 0;
-  private observers = new Set<(snapshot: Snapshot, frame: Frame) => void>();
+  private lastTold = 0;
+  private lastSaved = 0;
+  private lastTouch = 0;
+  private slow = 0;
+  private fresh = true;
+  private observers = new Set<Observer>();
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.painter = new Painter(canvas);
     this.resize();
     addEventListener('resize', () => this.resize());
+    addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this.save();
+    });
   }
 
   async start() {
-    this.sim = await Simulation.start({
-      frame: (snapshot, frame) => this.receive(snapshot, frame),
-    });
+    [this.sim, this.core] = await Promise.all([
+      Simulation.start({
+        frame: (snapshot, frame) => this.receive(snapshot, frame),
+        crashed: (message) => {
+          state.trouble.value = message;
+        },
+      }),
+      Core.load(),
+    ]);
+    this.portraits = new Portraits(this.painter, this.core, this.sim);
     this.last = performance.now();
     requestAnimationFrame((now) => this.loop(now));
   }
 
-  onFrame(observer: (snapshot: Snapshot, frame: Frame) => void) {
+  /** Call `observer` with every new snapshot, until the returned function is called. */
+  onFrame(observer: Observer) {
     this.observers.add(observer);
-    return () => this.observers.delete(observer);
+    return () => {
+      this.observers.delete(observer);
+    };
   }
 
   resize() {
-    const { innerWidth, innerHeight, devicePixelRatio } = window;
-    const fitted = Math.abs(this.camera.goal.scale / this.camera.fitScale - 1) < 0.01;
+    const fitted = Math.abs(this.camera.goal.scale / this.camera.fitScale - 1) < 0.05;
     this.painter.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2));
     this.camera.width = innerWidth;
     this.camera.height = innerHeight;
     if (fitted) this.camera.fit();
   }
 
-  create(seed: number, levels: Float32Array) {
-    this.effects.clear();
-    this.painter.clear();
-    this.following = 0;
+  // ------------------------------------------------------------------------- worlds
+
+  /** Begin a new drop. */
+  create({ seed, inks }: Recipe, name = '') {
+    const levels = levelsOf(inks);
+    this.forget(seed, name);
+    batch(() => {
+      state.levels.value = levels;
+      state.chronicle.value = [];
+    });
+    this.intro = 0;
     this.sim.create(seed, levels);
+    this.publishAddress();
   }
 
+  newDrop() {
+    this.create({ seed: randomSeed(), inks: inksOf(state.levels.value) }, state.recipeName.value);
+  }
+
+  /** The recipe of the current drop, with the inks as they are now. */
+  get recipe(): Recipe {
+    return { seed: state.seed.value, inks: inksOf(state.levels.value) };
+  }
+
+  private forget(seed: number, name: string) {
+    this.effects.clear();
+    this.painter.clear();
+    this.book.clear(seed);
+    this.history.clear();
+    this.river.clear();
+    this.portraits.clear();
+    this.director.reset();
+    this.camera.fit();
+    this.fresh = true;
+    this.lastTold = 0;
+    batch(() => {
+      state.seed.value = seed;
+      state.recipeName.value = name;
+      state.living.value = [];
+      state.highlighted.value = 0;
+      this.follow(0);
+    });
+  }
+
+  setLevel(ink: number, level: number) {
+    const levels = state.levels.value.slice();
+    levels[ink] = level;
+    state.levels.value = levels;
+    this.sim.send({ type: 'level', ink, level });
+    this.sim.nudge();
+    this.publishAddress();
+  }
+
+  /** The address bar always holds the recipe, so copying it is sharing it. */
+  private publishAddress() {
+    history.replaceState(null, '', `#${encode(this.recipe)}`);
+  }
+
+  async save() {
+    const { sim, book, history: chronicle, river } = this;
+    if (!this.snapshot) return;
+    this.lastSaved = this.time;
+    const saved: SavedDrop = {
+      data: await sim.save(),
+      seed: state.seed.value,
+      name: state.recipeName.value,
+      species: [...book.all.values()],
+      entries: chronicle.entries,
+      moments: river.moments,
+      interval: river.interval,
+    };
+    await keep(DROP, saved);
+  }
+
+  /** Pick up where the last visit ended. Returns whether there was anything. */
+  async resume(): Promise<boolean> {
+    const saved = await recall<SavedDrop>(DROP);
+    if (!saved) return false;
+    const wanted = decode(location.hash);
+    if (wanted && wanted.seed !== saved.seed) return false;
+    this.forget(saved.seed, saved.name);
+    const { ok, levels } = await this.sim.load(saved.data);
+    if (!ok) return false;
+    for (const species of saved.species) this.book.all.set(species.id, species);
+    this.history.entries = saved.entries;
+    this.history.catchUp(this.book);
+    this.river.moments = saved.moments;
+    this.river.interval = saved.interval;
+    this.fresh = false;
+    batch(() => {
+      state.levels.value = levels;
+      state.chronicle.value = saved.entries;
+    });
+    this.publishAddress();
+    return true;
+  }
+
+  // -------------------------------------------------------------- what comes back
+
   private receive(snapshot: Snapshot, frame: Frame) {
-    if (frame.species) this.learnSpecies(frame.species);
-    const pace = frame.ticks * TICK;
-    this.effects.react(snapshot, pace, (id) => this.hues.get(id) ?? 0.6);
+    const pace = frame.ticks / TICKS_PER_SECOND;
+    const time = snapshot.header[HEADER.time]!;
+    if (frame.species) this.study(frame.species, time);
+    this.effects.react(snapshot, pace, (id) => this.book.hueOf(id));
+    this.report(snapshot, time);
     this.painter.upload(snapshot, pace, this.effects);
-    this.camera.radius = snapshot.header[12]!;
+    this.camera.radius = snapshot.header[HEADER.radius]!;
+    if (!this.snapshot || this.fresh) this.camera.fit();
+    if (!this.snapshot) this.camera.jump();
+    this.fresh = false;
     this.snapshot = snapshot;
+    if (frame.watched !== undefined) {
+      const creature = frame.watched && readCreature(frame.watched);
+      if (!creature) state.gone.value = true;
+      else if (creature.id === this.following) state.watched.value = creature;
+    }
+    if (this.time - this.lastTold > 0.2) this.tell(snapshot);
     for (const observer of this.observers) observer(snapshot, frame);
   }
 
-  private learnSpecies(table: Float32Array) {
-    const bits = new Uint32Array(table.buffer, table.byteOffset, table.length);
-    for (let i = 0; i < table.length; i += SPECIES_FLOATS) this.hues.set(bits[i]!, table[i + 8]!);
+  /** Bring the books up to date with a new species table. */
+  private study(table: Float32Array, time: number) {
+    this.book.learn(table, time);
+    this.river.record(time, this.book);
+    this.history.observe(time, this.book);
+    state.living.value = this.book.living.slice();
   }
+
+  /** Pick out the events that make history. */
+  private report(snapshot: Snapshot, time: number) {
+    const { events, eventBits } = snapshot;
+    for (let i = 0; i < events.length; i += EVENT_FLOATS) {
+      const name = EVENTS[events[i]!];
+      if (name === 'arrival') {
+        const species = this.book.all.get(eventBits[i + 3]!);
+        // The very first arrivals are not news.
+        if (species && time > 5) this.history.arrival(time, species, eventBits[i + 4]!);
+      }
+      if (name === 'arrival' || name === 'killed' || name === 'split') {
+        this.director.suggest(events[i + 1]!, events[i + 2]!, this.time);
+      }
+    }
+  }
+
+  /** Pass on what the interface shows, a few times a second. */
+  private tell({ header, count }: Snapshot) {
+    this.lastTold = this.time;
+    batch(() => {
+      state.clock.value = {
+        time: header[HEADER.time]!,
+        day: header[HEADER.day]!,
+        year: header[HEADER.year]!,
+        cold: header[HEADER.cold]!,
+        night: this.painter.night,
+      };
+      state.population.value = count;
+      state.measured.value = this.sim.measured;
+      const { entries } = this.history;
+      const newest = state.chronicle.value.at(-1);
+      if (entries.at(-1) !== newest) state.chronicle.value = entries.slice();
+    });
+  }
+
+  // ---------------------------------------------------------- looking and touching
 
   /** Row of a creature in the current snapshot, or -1. */
   rowOf(id: number) {
@@ -90,39 +283,250 @@ export class Game {
 
   /** Where a creature is drawn right now. */
   whereIs(row: number) {
-    const s = this.snapshot!;
+    const { creatures } = this.snapshot!;
     const at = row * CREATURE_FLOATS;
     const t = Math.min(1, this.sim.progress);
-    const mix = (a: number, b: number) => s.creatures[at + a]! * (1 - t) + s.creatures[at + b]! * t;
+    const mix = (a: number, b: number) => creatures[at + a]! * (1 - t) + creatures[at + b]! * t;
     return {
       x: mix(CREATURE.x0, CREATURE.x),
       y: mix(CREATURE.y0, CREATURE.y),
-      reach: s.creatures[at + CREATURE.reach]!,
+      reach: creatures[at + CREATURE.reach]!,
     };
   }
 
+  /** Id of the creature at a point on the screen, or 0. Swimmers come first. */
+  creatureAt(px: number, py: number) {
+    const s = this.snapshot;
+    if (!s) return 0;
+    const p = this.camera.toWorld(px, py);
+    const margin = 9 / this.camera.scale;
+    let best = 0;
+    let nearest = Number.POSITIVE_INFINITY;
+    for (let row = 0; row < s.count; row++) {
+      const { x, y, reach } = this.whereIs(row);
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d > reach + margin) continue;
+      const swims = s.creatures[row * CREATURE_FLOATS + CREATURE.mood]! & 4;
+      const score = d / (reach + margin) - (swims ? 1 : 0);
+      if (score < nearest) {
+        nearest = score;
+        best = s.creatureBits[row * CREATURE_FLOATS + CREATURE.id]!;
+      }
+    }
+    return best;
+  }
+
+  /** Stay with a creature, or with nobody. */
+  follow(id: number) {
+    if (id === this.following && id !== 0) return;
+    this.following = id;
+    this.sim?.send({ type: 'watch', id });
+    batch(() => {
+      state.selected.value = 0;
+      state.watched.value = null;
+      state.gone.value = false;
+    });
+  }
+
+  /** Get to know the creature at a point on the screen. */
+  pick(px: number, py: number) {
+    this.meet(this.creatureAt(px, py));
+  }
+
+  /** Go to a creature and open its card. */
+  meet(id: number) {
+    state.tour.value = false;
+    this.follow(id);
+    state.selected.value = id;
+    const row = this.rowOf(id);
+    if (row < 0) return;
+    const { x, y, reach } = this.whereIs(row);
+    this.camera.aim(x, y, Math.max(this.camera.goal.scale, closeScale(this.camera, reach) * 0.8));
+    this.sim.nudge();
+  }
+
+  /** Go to whichever member of a species is closest to where we are. */
+  meetSpecies(species: number) {
+    const s = this.snapshot;
+    if (!s) return;
+    let best = 0;
+    let nearest = Number.POSITIVE_INFINITY;
+    for (let row = 0; row < s.count; row++) {
+      const at = row * CREATURE_FLOATS;
+      if (s.creatureBits[at + CREATURE.species] !== species) continue;
+      const { x, y, reach } = this.whereIs(row);
+      // Prefer somebody fully grown.
+      const d = Math.hypot(x - this.camera.x, y - this.camera.y) - reach * 12;
+      if (d < nearest) [nearest, best] = [d, s.creatureBits[at + CREATURE.id]!];
+    }
+    if (best) this.meet(best);
+  }
+
+  showAll() {
+    this.follow(0);
+    this.camera.fit();
+  }
+
+  /** Use the tool in hand. `first` is true when it touches down. */
+  touch(px: number, py: number, dx: number, dy: number, first: boolean) {
+    const { x, y } = this.camera.toWorld(px, py);
+    const { scale } = this.camera;
+    const due = first || this.time - this.lastTouch > 0.09;
+    switch (state.tool.value) {
+      case 'feed':
+        if (!due) return;
+        this.sim.send({ type: 'bloom', x, y, radius: 3.5, count: 7 });
+        break;
+      case 'stir':
+        if (first) return;
+        this.sim.send({ type: 'stir', x, y, dx: dx / scale, dy: -dy / scale, radius: 9 });
+        break;
+      case 'strike':
+        if (!first) return;
+        this.sim.send({ type: 'strike', x, y, radius: 7 });
+        break;
+      case 'release': {
+        const cargo = state.cargo.value;
+        if (!first || !cargo) return;
+        void this.sim.release(cargo.genome, x, y, 4);
+        break;
+      }
+      default:
+        return;
+    }
+    this.lastTouch = this.time;
+    this.sim.nudge();
+  }
+
+  setSpeed(speed: number) {
+    batch(() => {
+      state.speed.value = speed;
+      state.paused.value = false;
+    });
+  }
+
+  // ----------------------------------------------------------------- the sketchbook
+
+  openSketch(genome: Genome, name: string) {
+    this.follow(0);
+    batch(() => {
+      state.panel.value = null;
+      state.shelf.value = null;
+      state.tour.value = false;
+      state.sketch.value = { genome, name, picked: -1, past: [] };
+    });
+  }
+
+  closeSketch() {
+    state.sketch.value = null;
+  }
+
+  /** Where the model stands in the sketchbook: the middle of the free space. */
+  get easel() {
+    const room = Math.min(innerWidth, innerHeight - 220);
+    return { scale: room / 9.5, x: innerWidth / 2, y: (innerHeight - 170) / 2 };
+  }
+
+  private drawSketch(dt: number, genome: Genome) {
+    const { scale, x, y } = this.easel;
+    this.painter.subject = 'model';
+    this.painter.pose(new Snapshot(pack(this.core.pose(genome, this.time * 0.8))));
+    const view = {
+      x: (innerWidth / 2 - x) / scale,
+      y: (y - innerHeight / 2) / scale,
+      scale,
+    };
+    this.painter.draw(view, { time: this.time, dt, glide: 1, intro: 0.0062 }, this.effects);
+    this.painter.subject = 'drop';
+  }
+
+  // ----------------------------------------------------------------------- the loop
+
   private loop(now: number) {
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const elapsed = (now - this.last) / 1000;
     this.last = now;
+    this.adapt(elapsed);
+    const dt = Math.min(0.1, elapsed);
+    this.sim.setSpeed(state.paused.value || state.sketch.value ? 0 : state.speed.value);
     this.sim.advance(dt);
     this.picture(dt);
+    if (this.time - this.lastSaved > SAVE_EVERY) void this.save();
     requestAnimationFrame((next) => this.loop(next));
   }
 
-  picture(dt: number) {
+  /** Slow machines get a softer picture instead of a stuttering one. */
+  private adapt(elapsed: number) {
+    if (elapsed > 0.25) return;
+    this.slow += elapsed > 1 / 45 ? elapsed : -elapsed * 1.5;
+    this.slow = Math.max(0, this.slow);
+    if (this.slow > 1.2 && this.painter.quality > 0.5) {
+      this.painter.quality = Math.max(0.5, this.painter.quality * 0.84);
+      this.slow = 0;
+    }
+  }
+
+  private picture(dt: number) {
     this.time += dt;
-    this.frames++;
-    const circles: Circle[] = [];
+    this.painter.style = state.style.value;
+    if (state.sketch.value) {
+      this.drawSketch(dt, state.sketch.value.genome);
+      return;
+    }
+    if (this.snapshot) this.intro = Math.min(1, this.intro + dt / INTRO);
+    if (state.tour.value && this.snapshot && this.intro >= 1) this.guide(dt, this.snapshot);
+
     const row = this.rowOf(this.following);
     if (row >= 0) {
-      const { x, y, reach } = this.whereIs(row);
+      const { x, y } = this.whereIs(row);
       this.camera.aim(x, y);
-      circles.push({ x, y, radius: reach * 1.35 + 0.9, strength: 0.8 });
+    } else if (this.following && state.gone.value) {
+      this.director.lost();
     }
+    this.camera.ease = state.tour.value ? 0.75 : 0.16;
     this.camera.update(dt);
-    this.effects.update(this.time, circles);
+    this.effects.update(this.time, this.circles(row));
     const view = { ...this.camera.centre, scale: this.camera.scale };
+    // Slow at first, like water that has to find its way.
+    const intro = 1 - (1 - this.intro) ** 2.2;
     const glide = Math.min(1, this.sim.progress);
-    this.painter.draw(view, { time: this.time, dt, glide, intro: this.intro }, this.effects);
+    this.painter.draw(view, { time: this.time, dt, glide, intro }, this.effects);
+  }
+
+  /** Let the director choose what to look at. */
+  private guide(dt: number, snapshot: Snapshot) {
+    const rush = state.paused.value ? 1 : this.sim.measured;
+    const shot = this.director.update(dt, this.time, snapshot, rush);
+    if (shot) {
+      this.follow(shot.id);
+      this.camera.aim(shot.x, shot.y, shot.scale);
+      state.caption.value = null;
+    }
+    const creature = state.watched.value;
+    const species = creature && this.book.all.get(creature.species);
+    if (!creature || !species) return;
+    const text = mood(creature);
+    if (state.caption.value?.text !== text) {
+      state.caption.value = { text, species: species.id };
+    }
+  }
+
+  private circles(row: number): Circle[] {
+    const circles: Circle[] = [];
+    const around = (r: number, strength: number) => {
+      if (r < 0) return;
+      const { x, y, reach } = this.whereIs(r);
+      circles.push({ x, y, radius: reach * 1.35 + 0.9, strength });
+    };
+    if (state.selected.value) around(row, 0.85);
+    const hovered = state.hovered.value;
+    if (hovered && hovered !== this.following) around(this.rowOf(hovered), 0.5);
+    const kind = state.highlighted.value;
+    const s = this.snapshot;
+    if (kind && s) {
+      for (let r = 0; r < s.count && circles.length < 120; r++) {
+        if (s.creatureBits[r * CREATURE_FLOATS + CREATURE.species] === kind) around(r, 0.8);
+      }
+    }
+    return circles;
   }
 }

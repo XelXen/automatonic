@@ -17,7 +17,7 @@ flat out vec4 vMood;  // poison, stun, glow, shock
 flat out vec4 vPlace; // brightness, flags, radius, health
 flat out vec4 vExtra; // gaze x, gaze y, tune, age
 flat out vec4 vFrame; // heading, direction from the parent cell
-flat out vec3 vMore;  // cell number, side, swim
+flat out vec4 vMore;  // cell number, side, swim, presence
 out vec2 vAt;         // offset from the anchor in world units
 
 // EXTENT, how far each part reaches beyond its cell, comes from extents.ts.
@@ -58,7 +58,7 @@ void main() {
   vState = vec4(t3.x, mix(t3.z, t3.w, uGlide), t4.y, t4.x);
   vMood = vec4(t4.z, t4.w, t5.z, t5.w);
   vExtra = vec4(t5.xy, 0.5, t7.w);
-  vMore = vec3(float(n), 1.0, t3.y);
+  vMore = vec4(float(n), 1.0, t3.y, soaked(centre));
 
   vec4 field = textureLod(uFieldA, latticeUv(centre), 0.0);
   float bright = brightness(field);

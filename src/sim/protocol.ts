@@ -4,10 +4,10 @@ import type { Packed } from './snapshot';
 
 export type Request =
   | { type: 'create'; seed: number; levels: Float32Array }
-  | { type: 'load'; data: Uint8Array }
+  | { type: 'load'; data: Uint8Array; reply: number }
   | { type: 'level'; ink: number; level: number }
   /** Run `ticks` ticks, but stop early after `budget` milliseconds, then report. */
-  | { type: 'step'; ticks: number; budget: number; spare?: ArrayBuffer }
+  | { type: 'step'; world: number; ticks: number; budget: number; spare?: ArrayBuffer }
   /** Run silently, for skipping ahead. */
   | { type: 'skip'; ticks: number }
   | { type: 'watch'; id: number }
@@ -20,6 +20,8 @@ export type Request =
 
 export interface Frame {
   type: 'frame';
+  /** Echoes the request, so that frames of a world we have left can be told apart. */
+  world: number;
   packed: Packed;
   ticks: number;
   /** Milliseconds the worker spent on this frame. */
@@ -32,7 +34,6 @@ export interface Frame {
 
 export type Response =
   | { type: 'ready' }
-  | { type: 'loaded'; ok: boolean; levels: Float32Array }
   | { type: 'crashed'; message: string }
   | { type: 'reply'; reply: number; value: unknown }
   | Frame;

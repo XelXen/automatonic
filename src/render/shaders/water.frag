@@ -9,7 +9,6 @@ uniform sampler2D uStains;
 uniform sampler2D uShadows;
 uniform vec2 uCentre;
 uniform float uCold;
-uniform float uIntro;
 
 // Noise whose apparent size stays the same at every zoom, but which stays glued to
 // the world: two neighbouring octaves cross-fade as the camera moves in.

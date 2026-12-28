@@ -25,10 +25,11 @@ interface Effect {
 export type Blot = [x: number, y: number, hue: number, radius: number, amount: number];
 
 const MAX_EFFECTS = 400;
+const MAX_CIRCLES = 128;
 export const EFFECT_FLOATS = 8;
 
 export class Effects {
-  readonly data = new Float32Array((MAX_EFFECTS + 2) * EFFECT_FLOATS);
+  readonly data = new Float32Array((MAX_EFFECTS + MAX_CIRCLES) * EFFECT_FLOATS);
   count = 0;
   /** Fresh stains, collected by the painter. */
   blots: Blot[] = [];
@@ -119,7 +120,8 @@ export class Effects {
       const age = (now - e.born) / e.life;
       put(e.x, e.y, e.size, age, LOOK[e.look], e.hue, e.seed, e.strength);
     }
-    for (const c of circles) put(c.x, c.y, c.radius, 0, LOOK.chalk, 0, 0.5, c.strength);
+    for (const c of circles.slice(0, MAX_CIRCLES))
+      put(c.x, c.y, c.radius, 0, LOOK.chalk, 0, 0.5, c.strength);
     this.count = at / EFFECT_FLOATS;
   }
 

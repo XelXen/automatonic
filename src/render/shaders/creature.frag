@@ -8,7 +8,7 @@ flat in vec4 vMood;
 flat in vec4 vPlace;
 flat in vec4 vExtra;
 flat in vec4 vFrame;
-flat in vec3 vMore;
+flat in vec4 vMore;
 in vec2 vAt;
 out vec4 outColour;
 
@@ -533,5 +533,5 @@ void main() {
   // Light from the water, which lamps and hearts do not depend on.
   float own = vId.y == 12 || vId.y == 13 || (vId.y == 0 && c.a < 0.01) ? 1.0 : 0.0;
   c.rgb *= mix(ambience(vPlace.x + vMood.z * 0.4), vec3(1.0), own * 0.8);
-  outColour = c;
+  outColour = c * vMore.w;
 }

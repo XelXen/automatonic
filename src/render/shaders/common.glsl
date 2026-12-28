@@ -25,6 +25,8 @@ uniform float uNight;
 uniform float uSunGain;
 // 1 for the pixel art look.
 uniform float uPixel;
+// How far the drop has soaked into the paper, 0 to 1.
+uniform float uIntro;
 
 float sq(float x) { return x * x; }
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -47,6 +49,9 @@ vec2 hash2(vec2 p) {
 vec3 pigment(float hue, float tone) {
   return textureLod(uPigments, vec2(hue, (tone + 0.5) / 4.0), 0.0).rgb;
 }
+
+// Whether the water has reached a point yet.
+float soaked(vec2 p) { return smoothstep(1.0, 5.0, uIntro * uExtent * 1.05 - length(p) * 0.985); }
 
 vec2 latticeUv(vec2 p) { return p / uExtent * 0.5 + 0.5; }
 
