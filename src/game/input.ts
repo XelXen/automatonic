@@ -1,11 +1,11 @@
 /** Mouse, touch and keyboard on the picture itself, and links pasted into the address. */
 import type { Game } from './game';
 import { decode } from './recipe';
+import { fillScreen, watchScreen } from './screen';
 import {
   hidden,
   hovered,
   idle,
-  notify,
   panel,
   paused,
   shelf,
@@ -110,6 +110,7 @@ export function listen(game: Game) {
     { passive: false },
   );
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  watchScreen();
 
   window.addEventListener('hashchange', () => {
     const recipe = decode(location.hash);
@@ -143,12 +144,7 @@ export function listen(game: Game) {
       h: () => {
         hidden.value = !hidden.value;
       },
-      f: () =>
-        document.fullscreenElement
-          ? document.exitFullscreen()
-          : document.documentElement
-              .requestFullscreen()
-              .catch(() => notify('Full screen is not allowed here')),
+      f: () => void fillScreen(),
       n: () => game.newDrop(),
       '0': () => game.showAll(),
       '+': () => camera.aim(camera.goal.x, camera.goal.y, camera.goal.scale * 1.3),
