@@ -6,7 +6,7 @@
   top: 50%;
   width: 292px;
   box-sizing: border-box;
-  max-height: calc(100vh - 150px);
+  max-height: calc(var(--high) - 150px);
   padding: 0 20px 16px;
   transform: translateY(-50%);
   animation: pin 0.45s var(--spring);

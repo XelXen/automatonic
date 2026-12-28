@@ -3,6 +3,7 @@
  * call the game's methods in return.
  */
 import { computed, signal } from '@preact/signals';
+import type { Insets } from '../render/camera';
 import type { Style } from '../render/painter';
 import { USUAL_PIXELS } from '../render/sharpness';
 import type { Entry } from './chronicle';
@@ -71,6 +72,12 @@ const arrange = () => {
 upright.addEventListener('change', arrange);
 sideways.addEventListener('change', arrange);
 arrange();
+/** What notches and round corners take away from the screen, as in `base.css`. */
+export function safeArea(): Insets {
+  const all = getComputedStyle(document.documentElement);
+  const side = (name: string) => Number.parseFloat(all.getPropertyValue(`--safe-${name}`)) || 0;
+  return { top: side('top'), right: side('right'), bottom: side('bottom'), left: side('left') };
+}
 
 /** The drop is so close that it reaches under the interface. */
 export const near = signal(false);

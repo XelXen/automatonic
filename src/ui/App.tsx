@@ -11,6 +11,7 @@ import {
   near,
   notice,
   panel,
+  safeArea,
   selected,
   shelf,
   sketch,
@@ -53,11 +54,12 @@ export function App({ game }: { game: Game }) {
     const card = selected.value ? CARD[fit] : { above: 0, right: 0 };
     // Whoever turns a knob wants to see what it does.
     const tray = shelf.value ? Math.min(TRAY[fit], innerHeight * 0.4) : 0;
+    const safe = safeArea();
     game.setInsets({
-      top: fit === 'narrow' && !quiet ? 116 : 10,
-      bottom: quiet ? 10 : SHELF[fit] + Math.max(tray, card.above),
-      left: 0,
-      right: card.right,
+      top: safe.top + (fit === 'narrow' && !quiet ? 116 : 10),
+      bottom: safe.bottom + (quiet ? 10 : SHELF[fit] + Math.max(tray, card.above)),
+      left: safe.left,
+      right: safe.right + card.right,
     });
   });
 

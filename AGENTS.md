@@ -205,6 +205,10 @@ There are three layouts ([0017](docs/adr/0017-layouts.md)): `layout` in `state.t
 style sheets use the same two media queries, so change both. Whatever opens on the desk tells
 the camera how much room is left (`setInsets` in `App.tsx`).
 
+Phones have notches, and `.app` ends where they begin. So measure with `--wide` and `--high`
+from `base.css` instead of `100vw` and `100dvh`, and look at the result with
+`npm run ui -- out/ui size=393x852 ratio=2 notch=59,0,34,0`.
+
 ## Looking at it
 
 | Command                                                    | Makes                                          |

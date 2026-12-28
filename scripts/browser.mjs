@@ -38,7 +38,8 @@ export async function photograph(page, path) {
 
 /**
  * `stage` is where the game runs. That is the page itself, except for a `guest`, who plays in
- * a frame of a page that allows next to nothing.
+ * a frame of a page that allows next to nothing. `notch` lists what the phone keeps for
+ * itself at the top, right, bottom and left.
  */
 export async function openGame({
   width = 1600,
@@ -48,6 +49,7 @@ export async function openGame({
   query = '',
   built = false,
   guest = false,
+  notch,
 } = {}) {
   const server = await serve(built);
   const { port } = server.httpServer.address();
@@ -86,6 +88,13 @@ export async function openGame({
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text());
   });
+  if (notch) {
+    const [top, right, bottom, left] = notch;
+    const insets = { top, right, bottom, left };
+    for (const [side, size] of Object.entries(insets)) insets[`${side}Max`] = size;
+    const tools = await page.context().newCDPSession(page);
+    await tools.send('Emulation.setSafeAreaInsetsOverride', { insets });
+  }
   const address = `http://localhost:${port}/${query}`;
   let stage = page;
   if (guest) {

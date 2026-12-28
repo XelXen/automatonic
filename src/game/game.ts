@@ -556,8 +556,14 @@ export class Game {
   /** Where the model stands in the sketchbook: the middle of the free space. */
   get easel() {
     const [top, bottom, sides] = EASEL[state.layout.value];
-    const room = Math.min(innerWidth - sides, innerHeight - top - bottom);
-    return { scale: room / 8.6, x: innerWidth / 2, y: top + (innerHeight - top - bottom) / 2 };
+    const safe = state.safeArea();
+    const width = innerWidth - safe.left - safe.right;
+    const height = innerHeight - safe.top - safe.bottom - top - bottom;
+    return {
+      scale: Math.min(width - sides, height) / 8.6,
+      x: safe.left + width / 2,
+      y: safe.top + top + height / 2,
+    };
   }
 
   private drawSketch(dt: number, genome: Genome) {

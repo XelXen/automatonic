@@ -4,7 +4,10 @@
 //
 // Without `only` it goes through all of them. recipe="Deep Winter" picks a world from the
 // cookbook instead of a seed, skip=11250 (ticks) ends at midnight, and type=webp makes
-// smaller files. A window as small as a phone is touched with fingers.
+// smaller files. A window as small as a phone is touched with fingers, and may have a notch:
+//
+//   npm run ui -- out/ui size=393x852 ratio=2 notch=59,0,34,0
+//   npm run ui -- out/ui size=852x393 ratio=2 notch=0,59,21,59
 import { mkdirSync } from 'node:fs';
 import { openGame, photograph } from './browser.mjs';
 
@@ -67,6 +70,7 @@ const { page, problems, until, close } = await openGame({
   height,
   ratio: Number(options.ratio ?? 1),
   touch: Math.min(width, height) < 600,
+  notch: options.notch?.split(',').map(Number),
 });
 try {
   await until(() => window.automatonic?.snapshot);

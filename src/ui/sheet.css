@@ -2,10 +2,10 @@
 
 .sheet {
   position: fixed;
-  inset: 0;
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   margin: auto;
-  width: min(1060px, calc(100vw - 40px));
-  max-height: calc(100dvh - 48px);
+  width: min(1060px, calc(var(--wide) - 40px));
+  max-height: calc(var(--high) - 48px);
   box-sizing: border-box;
   padding: 24px 32px 26px;
   border: 0;
@@ -173,7 +173,7 @@
 }
 
 .share {
-  width: min(560px, calc(100vw - 32px));
+  width: min(560px, calc(var(--wide) - 32px));
 }
 .share .link {
   display: flex;
@@ -200,7 +200,7 @@
 }
 
 .about {
-  width: min(800px, calc(100vw - 32px));
+  width: min(800px, calc(var(--wide) - 32px));
 }
 .steps {
   display: grid;
@@ -252,8 +252,8 @@ kbd {
 @media (max-width: 599px), (max-width: 820px) and (min-height: 561px) {
   .sheet {
     padding: 16px 16px 20px;
-    width: calc(100vw - 16px);
-    max-height: calc(100dvh - 16px);
+    width: calc(var(--wide) - 16px);
+    max-height: calc(var(--high) - 16px);
   }
   .sheet > header h2 {
     font-size: 27px;
@@ -270,7 +270,7 @@ kbd {
 @media (min-width: 600px) and (max-height: 560px) {
   .sheet {
     padding: 14px 22px 18px;
-    width: calc(100vw - 16px);
-    max-height: calc(100dvh - 12px);
+    width: calc(var(--wide) - 16px);
+    max-height: calc(var(--high) - 12px);
   }
 }

@@ -384,7 +384,7 @@
   }
   .welcome {
     bottom: 208px;
-    width: min(330px, calc(100vw - 48px));
+    width: min(330px, calc(var(--wide) - 48px));
     padding-left: 20px;
   }
 }

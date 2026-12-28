@@ -170,7 +170,7 @@
 }
 
 .tray {
-  max-width: min(1130px, calc(100vw - 24px));
+  max-width: min(1130px, calc(var(--wide) - 24px));
   box-sizing: border-box;
   padding: 16px 22px 14px;
   transform-origin: 50% 110%;
