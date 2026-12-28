@@ -1,6 +1,6 @@
 {
   "name": "automatonic",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "A zero-player game: a drop of water that paints itself with life.",
   "type": "module",
