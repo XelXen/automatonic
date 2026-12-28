@@ -7,12 +7,12 @@
 // tries what "Surprise me" would come up with instead.
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'vite';
+import { choose } from './choose.mjs';
 
 const options = Object.fromEntries(
   process.argv.filter((word) => word.includes('=')).map((pair) => pair.split('=')),
 );
 const [worlds = '3', minutes = '14'] = process.argv.slice(2).filter((word) => !word.includes('='));
-const only = options.only?.split(',');
 
 const vite = await createServer({ server: { middlewareMode: true, ws: false }, logLevel: 'error' });
 const { COOKBOOK, surprise } = await vite.ssrLoadModule('/src/game/cookbook.ts');
@@ -24,7 +24,12 @@ const surprises = Array.from({ length: Number(options.surprises ?? 0) }, (_, i) 
   console.log(`${i + 1}: #${encode(recipe)}`);
   return { name: `Surprise ${i + 1}`, ...recipe };
 });
-const cooked = COOKBOOK.filter((dish) => !dish.empty && (!only || only.includes(dish.name)));
+const full = COOKBOOK.filter((dish) => !dish.empty);
+const names = choose(
+  full.map((dish) => dish.name),
+  options.only?.split(','),
+);
+const cooked = full.filter((dish) => names.includes(dish.name));
 const dishes = [COOKBOOK[0], ...(options.surprises ? surprises : cooked)];
 const lines = [...new Set(dishes)]
   .map(({ seed, name, inks }) => {

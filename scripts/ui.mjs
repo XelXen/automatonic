@@ -1,6 +1,6 @@
 // Takes a picture of every part of the interface, to judge them side by side:
 //
-//   npm run ui -- out/ui size=1600x1000 only=tray,card seed=4 skip=4000
+//   npm run ui -- out/ui size=1600x1000 only=bodies,card seed=4 skip=4000
 //
 // Without `only` it goes through all of them. recipe="Deep Winter" picks a world from the
 // cookbook instead of a seed, skip=11250 (ticks) ends at midnight, and type=webp makes
@@ -10,11 +10,11 @@
 //   npm run ui -- out/ui size=852x393 ratio=2 notch=0,59,21,59
 import { mkdirSync } from 'node:fs';
 import { openGame, photograph } from './browser.mjs';
+import { choose } from './choose.mjs';
 
 const [folder = 'out/ui', ...rest] = process.argv.slice(2);
 const options = Object.fromEntries(rest.map((pair) => pair.split('=')));
 const [width, height] = (options.size ?? '1600x1000').split('x').map(Number);
-const only = options.only?.split(',');
 
 /** Each scene runs in the page, starting from the plain table. */
 const SCENES = {
@@ -64,6 +64,7 @@ const SCENES = {
 /** Milliseconds until there is something to see: notes fade in, and tours get going. */
 const PATIENCE = { welcome: 3500, tour: 12_000, sketch: 3000 };
 
+const names = choose(Object.keys(SCENES), options.only?.split(','));
 mkdirSync(folder, { recursive: true });
 const { page, problems, until, close } = await openGame({
   width,
@@ -82,7 +83,9 @@ try {
       state.tour.value = false;
       state.style.value = style;
       const { COOKBOOK } = await import('/src/game/cookbook.ts');
-      game.create(COOKBOOK.find((dish) => dish.name === recipe) ?? { seed, inks: {} });
+      const dish = COOKBOOK.find((dish) => dish.name === recipe);
+      if (recipe && !dish) throw new Error(`the cookbook has no "${recipe}"`);
+      game.create(dish ?? { seed, inks: {} });
       // In several steps, so that there is a history to look at.
       for (let i = 0; i < 12; i++) {
         game.sim.send({ type: 'skip', ticks: Math.round(skip / 12) });
@@ -99,8 +102,7 @@ try {
       style: options.style ?? 'painted',
     },
   );
-  for (const [name, scene] of Object.entries(SCENES)) {
-    if (only && !only.includes(name)) continue;
+  for (const name of names) {
     await page.evaluate(() => {
       const { game, state } = window.scene;
       state.panel.value = null;
@@ -112,7 +114,7 @@ try {
       game.showAll();
     });
     await page.mouse.move(width / 2 + Math.random() * 9, 60);
-    await page.evaluate(`(${scene})(window.scene)`);
+    await page.evaluate(`(${SCENES[name]})(window.scene)`);
     await page.waitForTimeout(PATIENCE[name] ?? 1000);
     const path = `${folder}/${name}.${options.type ?? 'png'}`;
     await photograph(page, path);

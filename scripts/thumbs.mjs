@@ -2,6 +2,7 @@
 // special about it: npm run thumbs, or npm run thumbs -- "Long Night" "Teeth"
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { openGame } from './browser.mjs';
+import { choose } from './choose.mjs';
 
 const FOLDER = 'public';
 /** Painted at this size, and saved at half of it. */
@@ -30,8 +31,7 @@ const SHOTS = {
   'Empty Water': { at: 2.2, zoom: 1.15 },
 };
 
-const wanted = process.argv.slice(2);
-const names = Object.keys(SHOTS).filter((name) => wanted.length === 0 || wanted.includes(name));
+const names = choose(Object.keys(SHOTS), process.argv.slice(2));
 mkdirSync(`${FOLDER}/recipes`, { recursive: true });
 
 async function paint() {
