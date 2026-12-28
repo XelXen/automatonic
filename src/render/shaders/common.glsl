@@ -31,6 +31,10 @@ uniform float uIntro;
 float sq(float x) { return x * x; }
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 
+// Intel's integrated graphics get up to four times slower when a draw call mixes fully
+// opaque pixels with others. Nobody can see the difference.
+vec4 almost(vec4 c) { return vec4(c.rgb, min(c.a, 0.998)); }
+
 vec2 rotate(vec2 v, vec2 heading) {
   return vec2(v.x * heading.x - v.y * heading.y, v.x * heading.y + v.y * heading.x);
 }
@@ -52,6 +56,13 @@ vec3 pigment(float hue, float tone) {
 
 // Whether the water has reached a point yet.
 float soaked(vec2 p) { return smoothstep(1.0, 5.0, uIntro * uExtent * 1.05 - length(p) * 0.985); }
+
+// Any depth as a number from 0 to 1, most precise around the shore at 0.5.
+float packDepth(float d) { return d / (1.0 + abs(d)) * 0.5 + 0.5; }
+float unpackDepth(float x) {
+  float d = x * 2.0 - 1.0;
+  return d / max(1.0 - abs(d), 1e-3);
+}
 
 vec2 latticeUv(vec2 p) { return p / uExtent * 0.5 + 0.5; }
 

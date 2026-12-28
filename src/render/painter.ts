@@ -1,7 +1,7 @@
 /**
  * Paints the drop. Owns every WebGL resource and knows nothing about the game.
  *
- * A picture is made in this order: stains drift, shadows fall, water, plankton,
+ * A picture is made in this order: stains drift, shadows fall, water, paper, plankton,
  * creatures, effects, glow, finish. Snapshots are uploaded once and then drawn as
  * often as the screen refreshes; the vertex shaders glide between the two moments
  * that every snapshot contains.
@@ -61,6 +61,8 @@ const STAIN_FLOATS = 8;
 /** CSS pixels per art pixel in the pixel look, before rounding to whole ones. */
 const PIXEL_SIZE = 2.6;
 const BLOOM_LEVELS = 4;
+/** Size of the wash compared to the scene. Nothing about it is sharp. */
+const WASH_SIZE = 0.5;
 /** The sketchbook is a sheet of paper this many world units across. */
 const SHEET = 1000;
 
@@ -68,7 +70,7 @@ export class Painter {
   style: Style = 'painted';
   /** What to paint: the drop, or a model posing in the sketchbook. */
   subject: 'drop' | 'model' = 'drop';
-  /** Share of the full resolution to render at; lowered on slow machines. */
+  /** Share of the full resolution to paint at; see `sharpness.ts`. */
   quality = 1;
 
   private readonly gl: GL;
@@ -92,6 +94,7 @@ export class Painter {
 
   private stains: [Target, Target];
   private readonly shadows: Target;
+  private readonly wash: Target;
   private readonly scene: Target;
   private readonly bloom: Target[];
   private readonly easel: Target;
@@ -173,6 +176,7 @@ export class Painter {
     this.stains = [new Target(gl, deep), new Target(gl, deep)];
     for (const target of this.stains) target.resize(STAIN_SIZE, STAIN_SIZE);
     this.shadows = new Target(gl, plain);
+    this.wash = new Target(gl, deep);
     this.scene = new Target(gl, deep);
     this.bloom = Array.from({ length: BLOOM_LEVELS }, () => new Target(gl, deep));
     this.easel = new Target(gl, plain);
@@ -342,15 +346,17 @@ export class Painter {
     this.quads(figures.rows * MAX_CELLS);
     gl.blendEquation(gl.FUNC_ADD);
 
-    this.scene.bind();
+    const stains = sketching ? this.blank : this.stains[0].texture;
+    const small = pixel ? 1 : WASH_SIZE;
+    this.wash.resize(this.scene.width * small, this.scene.height * small);
+    this.wash.bind();
     gl.disable(gl.BLEND);
-    this.programs.water.use();
-    this.programs.water.set({ ...common, uCold: place.cold });
-    this.programs.water.textures({
-      ...shared,
-      uStains: sketching ? this.blank : this.stains[0].texture,
-      uShadows: this.shadows.texture,
-    });
+    this.programs.water.use().set({ ...common, uPx: px * small, uCold: place.cold });
+    this.programs.water.textures({ ...shared, uStains: stains, uShadows: this.shadows.texture });
+    this.cover();
+    this.scene.bind();
+    this.programs.paper.use().set(common);
+    this.programs.paper.textures({ ...shared, uWash: this.wash.texture, uStains: stains });
     this.cover();
 
     gl.enable(gl.BLEND);

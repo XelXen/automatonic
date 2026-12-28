@@ -130,5 +130,5 @@ void main() {
     case 5: c = spirit(t, tint); break;
     default: c = chalk(mix(vec3(0.16, 0.13, 0.25), vec3(1.0, 0.98, 0.90), uNight)); break;
   }
-  outColour = c * (vLook.x < 6.0 ? vLook.w : 1.0);
+  outColour = almost(c * (vLook.x < 6.0 ? vLook.w : 1.0));
 }

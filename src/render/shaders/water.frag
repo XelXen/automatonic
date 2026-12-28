@@ -1,4 +1,5 @@
-// Paper, and the watercolour wash on it that is the world.
+// The watercolour wash that is the world. All of it is soft, so it is painted at a
+// lower resolution; paper.frag puts it on paper. Alpha tells how deep the water is.
 in vec2 vUv;
 in vec2 vWorld;
 out vec4 outColour;
@@ -9,17 +10,6 @@ uniform sampler2D uStains;
 uniform sampler2D uShadows;
 uniform vec2 uCentre;
 uniform float uCold;
-
-// Noise whose apparent size stays the same at every zoom, but which stays glued to
-// the world: two neighbouring octaves cross-fade as the camera moves in.
-vec4 pinned(vec2 p, float size) {
-  float level = log2(uPx * size);
-  float whole = floor(level);
-  float scale = exp2(whole) / 256.0;
-  vec4 a = texture(uNoise, p * scale);
-  vec4 b = texture(uNoise, p * scale * 2.0 + 0.37);
-  return mix(a, b, level - whole);
-}
 
 vec3 wash(float bright) {
   // Five pigments from the unlit depths to the sunlit middle.
@@ -47,40 +37,22 @@ float caustics(vec2 p, float t) {
   return pow(saturate(1.18 - pow(c / 3.0, 1.35)), 7.0);
 }
 
-vec3 paper(vec4 grain, vec4 clouds) {
-  // Halfway between cream and indigo lies grey, so evenings go by way of rose.
-  vec3 sheet = mix(vec3(0.962, 0.928, 0.862), vec3(0.690, 0.560, 0.640), smoothstep(0.0, 0.5, uNight));
-  sheet = mix(sheet, vec3(0.098, 0.106, 0.212), smoothstep(0.42, 1.0, uNight));
-  return sheet * (1.0 + (grain.a - 0.5) * 0.075 + (clouds.r - 0.5) * 0.035);
-}
-
 void main() {
   vec2 p = vWorld;
-  vec4 grain = pinned(p, 1.0);
   vec4 clouds = texture(uNoise, p * 0.0125);
   vec4 fine = texture(uNoise, p * 0.047 + clouds.rg * 0.05);
 
   // A brush never leaves a perfectly even edge.
   vec4 a = smoothField(uFieldA, p);
-  float ragged = (fine.r - 0.5) * 0.9 + (grain.g - 0.5) * 2.6 / uPx;
-  float depth = -a.x + ragged;
+  float depth = -a.x + (fine.r - 0.5) * 0.9;
   // The world soaks into the paper when it begins.
   float reach = uIntro * (uExtent * 1.05);
   float fingers = min(1.0, reach * 0.05);
   depth = min(depth, reach - length(p) + ((clouds.r - 0.5) * 18.0 + (fine.r - 0.5) * 5.0) * fingers);
 
-  vec3 sheet = paper(grain, clouds);
-  float aa = 0.75 / uPx;
-  float wet = smoothstep(-aa, aa, depth);
-
-  // Damp paper around the drop, and the faint stain where water once stood.
-  float halo = exp(min(depth, 0.0) * 0.55);
-  sheet *= mix(vec3(1.0), mix(vec3(0.80, 0.90, 0.90), vec3(0.75, 0.82, 1.15), uNight), halo * 0.55);
-  float tideMark = smoothstep(0.35, 0.0, abs(-depth - 2.6 - clouds.g * 2.0));
-  sheet *= 1.0 - tideMark * 0.05;
-
-  if (wet <= 0.0) {
-    outColour = vec4(sheet, 1.0);
+  // Dry land. The last few pixels before it count as wet, because they get blended.
+  if (depth < -3.0 / uPx) {
+    outColour = vec4(vec3(0.0), packDepth(depth));
     return;
   }
 
@@ -98,10 +70,9 @@ void main() {
   // Uneven washes, back-runs with their crinkled rims, pigment settling in the paper.
   float blot = (clouds.r - 0.5) * 0.14 + (drift - 0.5) * 0.16;
   vec3 c = wash(max(bright + blot * (0.35 + bright), 0.0));
-  float rim = abs(fract(clouds.r * 2.0 + drift * 0.7 + fine.r * 0.18) - 0.5);
-  c *= 1.0 - 0.075 * smoothstep(0.045, 0.0, rim);
-  float density = 1.0 - smoothstep(0.0, 1.0, bright) * 0.6;
-  c *= 1.0 + (grain.g - 0.5) * 0.15 * density + (grain.a - 0.5) * 0.055;
+  float run = clouds.r * 2.0 + drift * 0.7 + fine.r * 0.18;
+  float rim = abs(fract(run) - 0.5);
+  c *= 1.0 - 0.085 * smoothstep(max(0.045, fwidth(run)), 0.0, rim);
   c = mix(c, c * vec3(0.90, 1.03, 0.90), saturate(a.w * 0.45 - 0.35) * 0.5);
 
   // The floor: soft pebbles that slide a little against the surface.
@@ -120,7 +91,7 @@ void main() {
     dot(texture(uStains, at + e.xy).rgb - texture(uStains, at - e.xy).rgb, vec3(0.33)),
     dot(texture(uStains, at + e.yx).rgb - texture(uStains, at - e.yx).rgb, vec3(0.33))
   ));
-  float soak = 0.75 + 0.5 * grain.g + 0.35 * (fine.r - 0.5);
+  float soak = 1.0 + 0.35 * (fine.r - 0.5);
   vec3 dyed = c * exp(-stain * soak * (1.0 + smoothstep(0.05, 0.30, ridge) * 0.35));
   // At night the same pigments shine instead.
   vec3 shine = (1.0 - exp(-max(vec3(dot(stain, vec3(0.45))) - stain * 0.6, 0.0) * 1.6)) * 0.34;
@@ -142,13 +113,7 @@ void main() {
 
   // Winter frosts the shallows.
   float ice = uCold * smoothstep(7.0, 0.0, depth - 5.0 * clouds.g * uCold);
-  c = mix(c, mix(vec3(0.90, 0.95, 0.98), vec3(0.45, 0.55, 0.80), uNight), ice * (0.55 + 0.3 * grain.g));
+  c = mix(c, mix(vec3(0.90, 0.95, 0.98), vec3(0.45, 0.55, 0.80), uNight), ice * 0.7);
 
-  // Pigment gathers along the edge of a wash and dries there.
-  float edge = exp(-depth * 1.5) * 0.42 + exp(-sq((depth - 0.18) * 5.0)) * 0.30;
-  c *= mix(vec3(1.0), mix(vec3(0.34, 0.55, 0.66), vec3(0.45, 0.55, 0.95), uNight), edge);
-  float inner = exp(-sq((depth - 1.7 - clouds.g * 1.2) * 1.8));
-  c *= 1.0 - inner * 0.06;
-
-  outColour = vec4(mix(sheet, c, wet), 1.0);
+  outColour = vec4(c, packDepth(depth));
 }

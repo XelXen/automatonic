@@ -46,5 +46,5 @@ void main() {
     c = vec4(col * mix(ambience(vLight.x), vec3(1.0), 0.35 + 0.5 * uNight), 1.0) * body * alpha;
     c += vec4(glass * exp(-l * l * 1.3) * mix(0.16, 0.26, uNight), 0.0);
   }
-  outColour = c * vLight.y;
+  outColour = almost(c * vLight.y);
 }
