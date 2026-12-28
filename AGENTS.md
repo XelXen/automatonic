@@ -143,7 +143,7 @@ getting out of here", not "Fleeing (HP 34 %)".
 | `cargo test -p automatonic-app`                                    | the app was built                                                              | 20 s      |
 
 `npm run fix` repairs most of what `check` complains about. CI runs the first five and the
-build.
+build, and it builds, installs and checks the app on Windows, macOS and Linux.
 
 ## Common changes
 

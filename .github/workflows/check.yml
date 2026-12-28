@@ -1,5 +1,8 @@
-# The same checks as in AGENTS.md. The smoke test is missing because it needs a graphics
-# card; run it yourself with `npm run smoke`.
+# The checks from AGENTS.md, and the desktop app for three systems, which has to be installed
+# there and prove that it works.
+#
+# The smoke test is missing because it needs a graphics card; run it yourself with
+# `npm run smoke`.
 name: check
 
 on:
@@ -11,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,5 +58,79 @@ jobs:
       - run: npm run build
       - uses: actions/upload-artifact@v7
         with:
-          name: automatonic
+          name: web
           path: dist
+
+  app:
+    name: The app (${{ matrix.system }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows
+            runner: windows-latest
+          - system: macOS
+            runner: macos-latest
+            wishes: --target universal-apple-darwin
+          # Not the latest one: the app runs on the system it was built on and on newer ones.
+          - system: Linux
+            runner: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup toolchain install
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libwebkit2gtk-4.1-dev librsvg2-dev xvfb
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: app-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml') }}
+      - run: npm ci
+      - run: npm run app:build -- ${{ matrix.wishes }}
+      # These want to see the finished page in dist/, so they come second.
+      - run: cargo clippy -p automatonic-app --all-targets -- -D warnings
+      - run: cargo test -p automatonic-app
+
+      - name: Install it and let it prove itself
+        run: |
+          case "$RUNNER_OS" in
+            Windows)
+              MSYS_NO_PATHCONV=1 out/app/Automatonic-Windows.exe /S
+              npm run app:check -- "$LOCALAPPDATA/Automatonic/Automatonic.exe"
+              ;;
+            macOS)
+              hdiutil attach -nobrowse out/app/Automatonic-macOS.dmg
+              npm run app:check -- /Volumes/Automatonic/Automatonic.app/Contents/MacOS/Automatonic
+              ;;
+            Linux)
+              sudo apt-get install --yes ./out/app/Automatonic-Linux.deb
+              xvfb-run --auto-servernum npm run app:check -- /usr/bin/Automatonic out/check/deb
+              chmod +x out/app/Automatonic-Linux.AppImage
+              export APPIMAGE_EXTRACT_AND_RUN=1
+              xvfb-run --auto-servernum npm run app:check -- \
+                out/app/Automatonic-Linux.AppImage out/check/appimage
+              ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: check-${{ matrix.system }}
+          path: out/check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ matrix.system }}
+          path: out/app
