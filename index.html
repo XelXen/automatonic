@@ -10,7 +10,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #f4ebda; }
-      #drop { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      /* Pinching zooms the drop, never the page, and pulling down does not reload it. */
+      html { touch-action: pan-x pan-y; overscroll-behavior: none; }
+      #drop { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
     </style>
   </head>
   <body>

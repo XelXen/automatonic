@@ -1,7 +1,19 @@
 /** Mouse, touch and keyboard on the picture itself, and links pasted into the address. */
 import type { Game } from './game';
 import { decode } from './recipe';
-import { hidden, hovered, panel, paused, shelf, sketch, sound, style, tool, tour } from './state';
+import {
+  hidden,
+  hovered,
+  idle,
+  panel,
+  paused,
+  shelf,
+  sketch,
+  sound,
+  style,
+  tool,
+  tour,
+} from './state';
 
 export const SPEEDS = [1, 4, 16, Number.POSITIVE_INFINITY] as const;
 /** Movement in pixels that turns a click into a drag. */
@@ -21,6 +33,9 @@ export function listen(game: Game) {
 
   canvas.addEventListener('pointerdown', (event) => {
     if (sketch.value) return;
+    // Fingers do not hover: the first touch after a while only brings the tools back, for
+    // nobody remembers that they were holding the lightning.
+    if (idle.value && event.pointerType === 'touch' && tool.value !== 'look') return;
     canvas.setPointerCapture(event.pointerId);
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     start = { x: event.clientX, y: event.clientY };
