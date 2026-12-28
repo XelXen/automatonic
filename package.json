@@ -20,7 +20,9 @@
     "ui": "node scripts/ui.mjs",
     "taste": "node scripts/taste.mjs",
     "listen": "node scripts/listen.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "speed": "node scripts/speed.mjs",
+    "stills": "node scripts/stills.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.1",
