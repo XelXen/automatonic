@@ -1,0 +1,15 @@
+# dependencies and build output
+node_modules/
+target/
+dist/
+*.wasm
+
+# local tooling
+.vite/
+.claude/settings.local.json
+*.log
+.DS_Store
+Thumbs.db
+
+# screenshots and scratch output from the lab and smoke tests
+/out/
