@@ -20,26 +20,7 @@ flat out vec4 vFrame; // heading, direction from the parent cell
 flat out vec3 vMore;  // cell number, side, swim
 out vec2 vAt;         // offset from the anchor in world units
 
-// How far each part's drawing extends beyond its cell, in radii, in its own frame:
-// back, front, sideways.
-const vec3 EXTENT[16] = vec3[16](
-  vec3(1.3, 1.3, 1.3), // heart
-  vec3(1.2, 1.9, 1.3), // leaf
-  vec3(1.1, 1.8, 1.4), // mouth
-  vec3(1.2, 2.1, 1.7), // jaw
-  vec3(1.2, 3.3, 1.9), // tail
-  vec3(1.1, 2.5, 2.2), // fin
-  vec3(1.4, 1.4, 1.4), // eye
-  vec3(1.1, 5.2, 2.6), // feeler
-  vec3(1.2, 1.2, 1.2), // pouch
-  vec3(1.4, 1.4, 1.4), // shell
-  vec3(0.9, 2.8, 2.1), // thorn
-  vec3(1.3, 1.3, 1.3), // venom
-  vec3(4.2, 4.2, 4.2), // lamp
-  vec3(1.7, 1.7, 1.7), // volt
-  vec3(1.1, 2.1, 1.6), // grip
-  vec3(1.0, 4.0, 3.0)  // root
-);
+// EXTENT, how far each part reaches beyond its cell, comes from extents.ts.
 
 vec4 creature(int row, int i) {
   int k = row * 8 + i;

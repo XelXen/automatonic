@@ -1,6 +1,8 @@
 /** The few WebGL2 conveniences the painter needs, and nothing more. */
 
 export type GL = WebGL2RenderingContext;
+/** Values by name: numbers are floats, arrays are vectors. */
+export type Uniforms = Record<string, number | readonly number[]>;
 
 export class Program {
   readonly id: WebGLProgram;
@@ -58,8 +60,7 @@ export class Program {
     return place;
   }
 
-  /** Set uniforms by name: numbers become floats, arrays become vectors. */
-  set(values: Record<string, number | readonly number[]>) {
+  set(values: Uniforms) {
     const { gl } = this;
     for (const name in values) {
       const place = this.at(name);

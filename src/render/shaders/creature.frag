@@ -311,18 +311,19 @@ vec4 mouth(vec2 q, Paint a, Paint b) {
     over(c, MAW, fill(hole * 0.42) * (1.0 - beak));
   }
   if (beak > 0.0) {
-    // A beak: two horny plates that open and close.
+    // A beak: two horny plates, round at the hinge and hooked at the tip.
     for (int i = 0; i < 2; i++) {
       float side = i == 0 ? 1.0 : -1.0;
-      vec2 v = rotate(q + vec2(0.35, 0.0), turned(-side * gape * 0.55));
+      vec2 v = rotate(q + vec2(0.45, 0.0), turned(-side * gape * 0.50));
       v.y *= side;
-      // Each plate is the overlap of two circles, which makes a hooked tip.
-      float d = max(length(v - vec2(0.10, -0.72)) - 1.72, 0.94 - length(v - vec2(0.95, -0.98)));
-      d = max(d, -v.x - 0.55);
-      over(c, vec3(0.36, 0.17, 0.12), fill(d) * beak);
-      vec3 horn = mix(vec3(0.93, 0.58, 0.24), vec3(1.0, 0.80, 0.42), smoothstep(-0.30, -0.42, d));
-      horn = mix(horn, vec3(1.0, 0.95, 0.76), smoothstep(0.16, 0.10, length((v - vec2(0.35, 0.72)) / vec2(2.2, 0.8))));
-      over(c, horn, fill(d + gInk * 1.6) * beak);
+      float along = saturate(v.x / 1.95);
+      float d = length(v - vec2(1.95 * along, 0.0)) - mix(0.88, 0.05, along * along);
+      d = max(d, 0.02 - v.y);
+      over(c, vec3(0.36, 0.17, 0.12), fill(d));
+      vec3 horn = mix(vec3(0.90, 0.52, 0.22), vec3(1.0, 0.79, 0.40), smoothstep(-0.12, -0.20, d));
+      horn = mix(horn, vec3(1.0, 0.95, 0.76), smoothstep(1.0, 0.7, length((v - vec2(0.45, 0.46)) / vec2(0.62, 0.14))));
+      horn = mix(horn, vec3(0.45, 0.20, 0.14), smoothstep(0.75, 0.55, length((v - vec2(0.42, 0.24)) / vec2(0.16, 0.08))));
+      over(c, horn, fill(d + gInk * 1.6));
     }
   }
   return c;

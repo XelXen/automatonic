@@ -8,7 +8,6 @@ uniform sampler2D uStains;
 // Soft shadows on the floor, in screen space.
 uniform sampler2D uShadows;
 uniform vec2 uCentre;
-uniform vec2 uSunAt;
 uniform float uCold;
 uniform float uIntro;
 
@@ -68,7 +67,8 @@ void main() {
   float depth = -a.x + ragged;
   // The world soaks into the paper when it begins.
   float reach = uIntro * (uExtent * 1.05);
-  depth = min(depth, reach - length(p) + (clouds.r - 0.5) * 18.0 + (fine.r - 0.5) * 5.0);
+  float fingers = min(1.0, reach * 0.05);
+  depth = min(depth, reach - length(p) + ((clouds.r - 0.5) * 18.0 + (fine.r - 0.5) * 5.0) * fingers);
 
   vec3 sheet = paper(grain, clouds);
   float aa = 0.75 / uPx;

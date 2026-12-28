@@ -17,7 +17,9 @@ import {
 } from '../sim/schema';
 import { CREATURE, HEADER, type Snapshot } from '../sim/snapshot';
 import { EFFECT_FLOATS, type Effects } from './effects';
-import { createTexture, type Format, type GL, Program, Stream, Table, Target } from './gl';
+import { PART_REACH } from './extents';
+import { Figures, instanced } from './figures';
+import { createTexture, type Format, type GL, Program, Stream, Target, type Uniforms } from './gl';
 import { NOISE_SIZE, noiseTile } from './noise';
 import { PIGMENT_STEPS, pigmentTable, TONES } from './palette';
 import { PROGRAM_NAMES, type ProgramName, sourcesOf } from './shaders';
@@ -42,46 +44,64 @@ export interface Moment {
   intro: number;
 }
 
+/** Where creatures are: the light and the currents around them. */
+interface Place {
+  fieldA: WebGLTexture;
+  fieldB: WebGLTexture;
+  /** Half the width of the fields in world units. */
+  extent: number;
+  sunGain: number;
+  cold: number;
+  /** How dark the hour is, 0 to 1. */
+  dark: number;
+}
+
 const STAIN_SIZE = 640;
 const STAIN_FLOATS = 8;
 /** CSS pixels per art pixel in the pixel look, before rounding to whole ones. */
 const PIXEL_SIZE = 2.6;
 const BLOOM_LEVELS = 4;
+/** The sketchbook is a sheet of paper this many world units across. */
+const SHEET = 1000;
 
 export class Painter {
   style: Style = 'painted';
+  /** What to paint: the drop, or a model posing in the sketchbook. */
+  subject: 'drop' | 'model' = 'drop';
   /** Share of the full resolution to render at; lowered on slow machines. */
   quality = 1;
-  night = 0;
 
   private readonly gl: GL;
-  private programs = {} as Record<ProgramName, Program>;
-  private noise: WebGLTexture;
-  private pigments: WebGLTexture;
-  private fieldA: WebGLTexture;
-  private fieldB: WebGLTexture;
-  private splitA = new Float32Array(GRID * GRID * 4);
-  private splitB = new Float32Array(GRID * GRID * 4);
-  private creatures: Table;
-  private cells: Table;
-  private draws: Stream;
-  private motes: Stream;
-  private effects: Stream;
-  private drops: Stream;
-  private arrays = {} as Record<
-    'none' | 'draw' | 'mote' | 'effect' | 'drop',
-    WebGLVertexArrayObject
-  >;
+  private readonly programs = {} as Record<ProgramName, Program>;
+  private readonly arrays: Record<'none' | 'mote' | 'effect' | 'drop', WebGLVertexArrayObject>;
+  private readonly noise: WebGLTexture;
+  private readonly pigments: WebGLTexture;
+  private readonly blank: WebGLTexture;
+
+  private readonly world: Place;
+  private readonly inhabitants: Figures;
+  /** Even light and still water, for portraits and the sketchbook. */
+  private readonly studio: Place;
+  private readonly model: Figures;
+  private readonly sitter: Figures;
+
+  private readonly motes: Stream;
+  private readonly effects: Stream;
+  private readonly drops: Stream;
+  private moteCount = 0;
+
   private stains: [Target, Target];
-  private shadows: Target;
-  private scene: Target;
-  private bloom: Target[];
-  private counts = { draw: 0, motes: 0, rows: 0 };
-  private world = { extent: 71, sunGain: 1, sunAt: [0, 0] as [number, number], cold: 0, dark: 0 };
+  private readonly shadows: Target;
+  private readonly scene: Target;
+  private readonly bloom: Target[];
+  private readonly easel: Target;
+
+  private readonly splitA = new Float32Array(GRID * GRID * 4);
+  private readonly splitB = new Float32Array(GRID * GRID * 4);
+  private night = 0;
   private ratio = 1;
   /** Screen pixels per pixel of the scene. */
   private zoom = 1;
-  private hdr: Format;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', {
@@ -90,79 +110,73 @@ export class Painter {
       depth: false,
       stencil: false,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: false,
     });
     if (!gl) throw new Error('This browser cannot draw with WebGL 2.');
     this.gl = gl;
     const float =
       gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float');
     const plain: Format = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE };
-    this.hdr = float ? { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT } : plain;
+    const half: Format = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT };
+    const deep = float ? half : plain;
 
-    for (const name of PROGRAM_NAMES)
+    for (const name of PROGRAM_NAMES) {
       this.programs[name] = new Program(gl, name, ...sourcesOf(name));
+    }
     // Compiling runs in parallel until somebody asks for the result.
     for (const name of PROGRAM_NAMES) this.programs[name].verify();
 
     const repeat = { shrink: gl.LINEAR_MIPMAP_LINEAR, wrap: gl.REPEAT };
     this.noise = createTexture(gl, plain, NOISE_SIZE, NOISE_SIZE, repeat, noiseTile());
     gl.generateMipmap(gl.TEXTURE_2D);
-    this.pigments = createTexture(
-      gl,
-      plain,
-      PIGMENT_STEPS,
-      TONES.length,
-      { wrap: gl.REPEAT },
-      pigmentTable(),
-    );
-    // Half floats can be filtered everywhere, and are filled from plain floats.
-    const field: Format = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.FLOAT };
-    this.fieldA = createTexture(gl, field, GRID, GRID);
-    this.fieldB = createTexture(gl, field, GRID, GRID);
+    const ring = { wrap: gl.REPEAT };
+    this.pigments = createTexture(gl, plain, PIGMENT_STEPS, TONES.length, ring, pigmentTable());
+    this.blank = createTexture(gl, plain, 1, 1, {}, new Uint8Array(4));
 
-    // Widths are part of the lookup in the shaders.
-    this.creatures = new Table(gl, 512);
-    this.cells = new Table(gl, 1024);
-    this.draws = new Stream(gl);
+    // Half floats can be filtered everywhere, and are filled from plain floats.
+    const field: Format = { ...half, type: gl.FLOAT };
+    this.world = {
+      fieldA: createTexture(gl, field, GRID, GRID),
+      fieldB: createTexture(gl, field, GRID, GRID),
+      extent: 71,
+      sunGain: 1,
+      cold: 0,
+      dark: 0,
+    };
+    this.studio = {
+      fieldA: createTexture(gl, field, 1, 1, {}, new Float32Array([-SHEET, 0.9, 0, 0])),
+      fieldB: createTexture(gl, field, 1, 1, {}, new Float32Array(4)),
+      extent: SHEET,
+      sunGain: 1,
+      cold: 0,
+      dark: 0,
+    };
+    this.inhabitants = new Figures(gl);
+    this.model = new Figures(gl);
+    this.sitter = new Figures(gl);
+
     this.motes = new Stream(gl);
     this.effects = new Stream(gl);
     this.drops = new Stream(gl);
-    this.arrays.none = gl.createVertexArray();
-    this.arrays.draw = this.layout(this.draws, (at) => {
-      gl.vertexAttribIPointer(at, 1, gl.UNSIGNED_INT, 0, 0);
-      return 1;
-    });
     const pairOfVectors = (stride: number) => (at: number) => {
       gl.vertexAttribPointer(at, 4, gl.FLOAT, false, stride * 4, 0);
       gl.vertexAttribPointer(at + 1, 4, gl.FLOAT, false, stride * 4, 16);
       return 2;
     };
-    this.arrays.mote = this.layout(this.motes, pairOfVectors(MOTE_FLOATS));
-    this.arrays.effect = this.layout(this.effects, pairOfVectors(EFFECT_FLOATS));
-    this.arrays.drop = this.layout(this.drops, pairOfVectors(STAIN_FLOATS));
+    this.arrays = {
+      none: gl.createVertexArray(),
+      mote: instanced(gl, this.motes, pairOfVectors(MOTE_FLOATS)),
+      effect: instanced(gl, this.effects, pairOfVectors(EFFECT_FLOATS)),
+      drop: instanced(gl, this.drops, pairOfVectors(STAIN_FLOATS)),
+    };
 
-    this.stains = [new Target(gl, this.hdr), new Target(gl, this.hdr)];
-    this.shadows = new Target(gl, plain);
-    this.scene = new Target(gl, this.hdr);
-    this.bloom = Array.from({ length: BLOOM_LEVELS }, () => new Target(gl, this.hdr));
+    this.stains = [new Target(gl, deep), new Target(gl, deep)];
     for (const target of this.stains) target.resize(STAIN_SIZE, STAIN_SIZE);
+    this.shadows = new Target(gl, plain);
+    this.scene = new Target(gl, deep);
+    this.bloom = Array.from({ length: BLOOM_LEVELS }, () => new Target(gl, deep));
+    this.easel = new Target(gl, plain);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-  }
-
-  /** A vertex array whose attributes advance once per instance. */
-  private layout(stream: Stream, describe: (at: number) => number) {
-    const { gl } = this;
-    const array = gl.createVertexArray();
-    gl.bindVertexArray(array);
-    gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);
-    const used = describe(0);
-    for (let i = 0; i < used; i++) {
-      gl.enableVertexAttribArray(i);
-      gl.vertexAttribDivisor(i, 1);
-    }
-    gl.bindVertexArray(null);
-    return array;
   }
 
   resize(width: number, height: number, ratio: number) {
@@ -174,23 +188,52 @@ export class Painter {
 
   /** Forget the previous world. */
   clear() {
-    const { gl } = this;
-    gl.clearColor(0, 0, 0, 0);
-    for (const target of this.stains) {
-      target.bind();
-      gl.clear(gl.COLOR_BUFFER_BIT);
-    }
+    for (const target of this.stains) this.wipe(target);
   }
+
+  private wipe(target: Target) {
+    target.bind();
+    this.gl.clearColor(0, 0, 0, 0);
+    this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+  }
+
+  /** Cover the whole target with the current program. */
+  private cover() {
+    this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
+  }
+
+  /** Draw a quad for every instance with the current program. */
+  private quads(count: number) {
+    if (count > 0) this.gl.drawArraysInstanced(this.gl.TRIANGLE_STRIP, 0, 4, count);
+  }
+
+  /** Uniforms that every program knows. */
+  private common(place: Place, px: number, moment: Partial<Moment> = {}): Uniforms {
+    return {
+      uTime: moment.time ?? 0,
+      uGlide: moment.glide ?? 1,
+      uExtent: place.extent,
+      uPx: px,
+      uNight: place === this.world ? this.night : 0,
+      uSunGain: place.sunGain,
+      uPixel: this.style === 'pixel' ? 1 : 0,
+    };
+  }
+
+  /** Textures that every program knows. */
+  private shared({ fieldA, fieldB }: Place) {
+    return { uFieldA: fieldA, uFieldB: fieldB, uPigments: this.pigments, uNoise: this.noise };
+  }
+
+  // ------------------------------------------------------------ taking in snapshots
 
   /** Take over a new snapshot, `pace` simulated seconds after the previous one. */
   upload(snapshot: Snapshot, pace: number, effects: Effects) {
-    const { gl } = this;
+    const { gl, world } = this;
     const { header, fields } = snapshot;
-    this.creatures.upload(snapshot.creatures);
-    this.cells.upload(snapshot.cells);
-    this.draws.upload(snapshot.draw);
+    this.inhabitants.upload(snapshot);
     if (snapshot.moteCount > 0) this.motes.upload(snapshot.motes);
-    this.counts = { draw: snapshot.draw.length, motes: snapshot.moteCount, rows: snapshot.count };
+    this.moteCount = snapshot.moteCount;
 
     for (let i = 0, a = 0; i < fields.length; i += FIELD_FLOATS, a += 4) {
       for (let k = 0; k < 4; k++) {
@@ -199,8 +242,8 @@ export class Painter {
       }
     }
     for (const [texture, data] of [
-      [this.fieldA, this.splitA],
-      [this.fieldB, this.splitB],
+      [world.fieldA, this.splitA],
+      [world.fieldB, this.splitB],
     ] as const) {
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GRID, GRID, gl.RGBA, gl.FLOAT, data);
@@ -209,52 +252,27 @@ export class Painter {
     // The lattice holds light as leaves see it, noon to midnight. Paint needs the
     // pattern of light and the hour separately, because night has its own colours.
     const dark = header[HEADER.darkness]!;
-    const sun = header[HEADER.sun]!;
-    this.world = {
-      extent: header[HEADER.extent]!,
-      sunGain: Math.sqrt(Math.max(sun, 0)) / Math.max(sun * (1 - dark), 1e-3),
-      sunAt: [header[HEADER.sunX]!, header[HEADER.sunY]!],
-      cold: header[HEADER.cold]!,
-      dark: Math.min(1, dark * 2.3),
-    };
-    this.stain(snapshot, pace, effects);
-  }
-
-  private common(px: number, moment?: Moment) {
-    return {
-      uTime: moment?.time ?? 0,
-      uGlide: moment?.glide ?? 1,
-      uExtent: this.world.extent,
-      uPx: px,
-      uNight: this.night,
-      uSunGain: this.world.sunGain,
-      uPixel: this.style === 'pixel' ? 1 : 0,
-    };
-  }
-
-  private get shared() {
-    return {
-      uFieldA: this.fieldA,
-      uFieldB: this.fieldB,
-      uPigments: this.pigments,
-      uNoise: this.noise,
-    };
+    const sun = Math.max(header[HEADER.sun]!, 0);
+    world.extent = header[HEADER.extent]!;
+    world.sunGain = Math.sqrt(sun) / Math.max(sun * (1 - dark), 1e-3);
+    world.cold = header[HEADER.cold]!;
+    world.dark = Math.min(1, dark * 2.3);
+    this.stain(snapshot, Math.min(pace, 1.5), effects);
   }
 
   /** Let old stains drift, then add what has been left behind since. */
   private stain(snapshot: Snapshot, pace: number, effects: Effects) {
-    const { gl } = this;
+    const { gl, world } = this;
     const { creatures } = snapshot;
     const [from, to] = this.stains;
-    const px = STAIN_SIZE / (2 * this.world.extent);
+    const common = this.common(world, STAIN_SIZE / (2 * world.extent));
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.arrays.none);
     to.bind();
-    this.programs.stainMove
-      .use()
-      .set({ ...this.common(px), uStep: Math.min(pace, 1.5) })
-      .textures({ ...this.shared, uStains: from.texture });
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.programs.stainMove.use();
+    this.programs.stainMove.set({ ...common, uStep: pace });
+    this.programs.stainMove.textures({ ...this.shared(world), uStains: from.texture });
+    this.cover();
 
     const data = new Float32Array((snapshot.count + effects.blots.length) * STAIN_FLOATS);
     let at = 0;
@@ -264,8 +282,7 @@ export class Painter {
       const radius = creatures[i + CREATURE.reach]! * 1.25 + 0.7;
       // A long path spreads the same amount of paint more thinly.
       const thin = radius / (radius + Math.hypot(x - x0, y - y0));
-      const amount = 0.085 * Math.min(pace, 1.5) * thin;
-      data.set([x0, y0, x, y, creatures[i + CREATURE.hue]!, radius, amount, 0.5], at);
+      data.set([x0, y0, x, y, creatures[i + CREATURE.hue]!, radius, 0.085 * pace * thin, 0.5], at);
       at += STAIN_FLOATS;
     }
     for (const [x, y, hue, radius, amount] of effects.blots) {
@@ -278,90 +295,95 @@ export class Painter {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.bindVertexArray(this.arrays.drop);
-      this.programs.stainDrop.use().set(this.common(px)).textures(this.shared);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, at / STAIN_FLOATS);
+      this.programs.stainDrop.use().set(common).textures(this.shared(world));
+      this.quads(at / STAIN_FLOATS);
     }
     this.stains = [to, from];
   }
 
+  /** Put a model into the sketchbook. */
+  pose(model: Snapshot) {
+    this.model.upload(model);
+  }
+
+  // ------------------------------------------------------------- painting a picture
+
   draw(view: View, moment: Moment, effects: Effects) {
-    const { gl, counts } = this;
+    const { gl, canvas } = this;
+    const sketching = this.subject === 'model';
+    const [place, figures] = sketching ? [this.studio, this.model] : [this.world, this.inhabitants];
     // Nights fall smoothly even when a day takes two seconds.
-    this.night += (this.world.dark - this.night) * (1 - Math.exp(-moment.dt / 0.7));
+    this.night += (place.dark - this.night) * (1 - Math.exp(-moment.dt / 0.7));
 
-    const pixel = this.style === 'pixel';
     // Art pixels cover whole screen pixels, or they would come out in different sizes.
+    const pixel = this.style === 'pixel';
     this.zoom = pixel ? Math.max(2, Math.round(PIXEL_SIZE * this.ratio)) : 1 / this.quality;
-    const { width, height } = this.canvas;
-    this.scene.resize(Math.ceil(width / this.zoom), Math.ceil(height / this.zoom));
+    this.scene.resize(Math.ceil(canvas.width / this.zoom), Math.ceil(canvas.height / this.zoom));
     const px = (view.scale * this.ratio) / this.zoom;
-    // Art pixels stay put on the paper instead of shimmering as the camera glides.
+    // They also stay put on the paper instead of shimmering as the camera glides.
     const snap = (v: number) => (pixel ? Math.round(v * px) / px : v);
-    const camera = {
-      uCentre: [snap(view.x), snap(view.y)] as const,
-      uHalf: [this.scene.width / (2 * px), this.scene.height / (2 * px)] as const,
+    const common: Uniforms = {
+      ...this.common(place, px, moment),
+      uNight: this.night,
+      uCentre: [snap(view.x), snap(view.y)],
+      uHalf: [this.scene.width / (2 * px), this.scene.height / (2 * px)],
     };
-    const common = { ...this.common(px, moment), ...camera };
-    const tables = { uCreatures: this.creatures.texture, uCells: this.cells.texture };
+    const shared = this.shared(place);
 
-    // Shadows
     this.shadows.resize(this.scene.width / 3, this.scene.height / 3);
-    this.shadows.bind();
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    this.wipe(this.shadows);
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.MAX);
     gl.bindVertexArray(this.arrays.none);
-    this.programs.shadow
-      .use()
-      .set(common)
-      .textures({ ...this.shared, uCells: tables.uCells });
-    if (counts.rows > 0) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, counts.rows * MAX_CELLS);
+    this.programs.shadow.use().set(common);
+    this.programs.shadow.textures({ ...shared, uCells: figures.textures.uCells });
+    this.quads(figures.rows * MAX_CELLS);
     gl.blendEquation(gl.FUNC_ADD);
 
-    // Water
     this.scene.bind();
     gl.disable(gl.BLEND);
-    this.programs.water
-      .use()
-      .set({ ...common, uSunAt: this.world.sunAt, uCold: this.world.cold, uIntro: moment.intro })
-      .textures({
-        ...this.shared,
-        uStains: this.stains[0].texture,
-        uShadows: this.shadows.texture,
-      });
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.programs.water.use();
+    this.programs.water.set({ ...common, uCold: place.cold, uIntro: moment.intro });
+    this.programs.water.textures({
+      ...shared,
+      uStains: sketching ? this.blank : this.stains[0].texture,
+      uShadows: this.shadows.texture,
+    });
+    this.cover();
 
-    // Plankton, creatures, effects
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (counts.motes > 0) {
+    if (!sketching) {
       gl.bindVertexArray(this.arrays.mote);
-      this.programs.mote.use().set(common).textures(this.shared);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, counts.motes);
+      this.programs.mote.use().set(common).textures(shared);
+      this.quads(this.moteCount);
     }
-    if (counts.draw > 0) {
-      gl.bindVertexArray(this.arrays.draw);
-      this.programs.creature
-        .use()
-        .set(common)
-        .textures({ ...this.shared, ...tables });
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, counts.draw);
-    }
-    if (effects.count > 0) {
+    this.paintFigures(figures, place, common);
+    if (!sketching && effects.count > 0) {
       this.effects.upload(effects.data.subarray(0, effects.count * EFFECT_FLOATS));
       gl.bindVertexArray(this.arrays.effect);
-      this.programs.effect.use().set(common).textures(this.shared);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, effects.count);
+      this.programs.effect.use().set(common).textures(shared);
+      this.quads(effects.count);
     }
 
     this.glow();
-    this.finish();
+    this.finish(common);
   }
 
+  private paintFigures(figures: Figures, place: Place, uniforms: Uniforms) {
+    const { gl } = this;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(figures.array);
+    this.programs.creature.use().set(uniforms);
+    this.programs.creature.textures({ ...this.shared(place), ...figures.textures });
+    this.quads(figures.count);
+  }
+
+  /** Shrink the bright parts of the scene step by step, then grow them back softly. */
   private glow() {
     const { gl, bloom } = this;
-    const { bloom: program } = this.programs;
+    const program = this.programs.bloom.use();
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.arrays.none);
     let source = this.scene;
@@ -370,34 +392,103 @@ export class Painter {
       [w, h] = [w / 2, h / 2];
       target.resize(w, h);
       target.bind();
-      const threshold = i === 0 ? 1.0 - 0.28 * this.night : 0;
-      program.use().set({ uThreshold: threshold }).textures({ uImage: source.texture });
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      program.set({ uThreshold: i === 0 ? 1.0 - 0.28 * this.night : 0 });
+      program.textures({ uImage: source.texture });
+      this.cover();
       source = target;
     });
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
+    program.set({ uThreshold: -1 });
     for (let i = bloom.length - 2; i >= 0; i--) {
       bloom[i]!.bind();
-      program
-        .use()
-        .set({ uThreshold: -1 })
-        .textures({ uImage: bloom[i + 1]!.texture });
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      program.textures({ uImage: bloom[i + 1]!.texture });
+      this.cover();
     }
     gl.disable(gl.BLEND);
   }
 
-  private finish() {
-    const { gl } = this;
+  private finish(common: Uniforms) {
+    const { gl, canvas } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    this.programs.finish
-      .use()
-      .set({ ...this.common(1), uZoom: this.zoom })
-      .textures({ uScene: this.scene.texture, uBloom: this.bloom[0]!.texture, uNoise: this.noise });
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    this.programs.finish.use().set({ ...common, uZoom: this.zoom });
+    this.programs.finish.textures({
+      uScene: this.scene.texture,
+      uBloom: this.bloom[0]!.texture,
+      uNoise: this.noise,
+    });
+    this.cover();
   }
+
+  // -------------------------------------------------------------------- portraits
+
+  /** Paint a posing creature on a transparent background, `size` pixels square. */
+  async portrait(model: Snapshot, size: number): Promise<ImageData> {
+    const { gl } = this;
+    this.sitter.upload(model);
+    const { x, y, half } = frame(model);
+    this.easel.resize(size, size);
+    this.wipe(this.easel);
+    this.paintFigures(this.sitter, this.studio, {
+      ...this.common(this.studio, size / (2 * half), { time: 1.3 }),
+      uCentre: [x, y],
+      uHalf: [half, half],
+      uPixel: 0,
+    });
+
+    // Reading back right away would make the page wait for the GPU.
+    const parcel = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, parcel);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, size * size * 4, gl.STREAM_READ);
+    gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
+    gl.flush();
+    while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) {
+      await new Promise((resolve) => setTimeout(resolve, 4));
+    }
+    gl.deleteSync(fence);
+    const raw = new Uint8Array(size * size * 4);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, parcel);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.deleteBuffer(parcel);
+    return upright(raw, size);
+  }
+}
+
+/** The smallest square around the first creature of a snapshot, organs included. */
+export function frame({ cells }: Snapshot) {
+  const [low, high] = [
+    [0, 0],
+    [0, 0],
+  ];
+  for (let i = 0; i < MAX_CELLS * CELL_FLOATS; i += CELL_FLOATS) {
+    const reach = cells[i + 4]! * PART_REACH[cells[i + 5]! & 15]!;
+    if (reach === 0) continue;
+    for (const axis of [0, 1]) {
+      low[axis] = Math.min(low[axis]!, cells[i + 2 + axis]! - reach);
+      high[axis] = Math.max(high[axis]!, cells[i + 2 + axis]! + reach);
+    }
+  }
+  const half = Math.max(high[0]! - low[0]!, high[1]! - low[1]!) / 2 + 0.1;
+  return { x: (low[0]! + high[0]!) / 2, y: (low[1]! + high[1]!) / 2, half };
+}
+
+/** Turn what the GPU returns into an ordinary picture: top row first, plain alpha. */
+function upright(raw: Uint8Array, size: number) {
+  const image = new ImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const from = ((size - 1 - y) * size + x) * 4;
+      const to = (y * size + x) * 4;
+      const alpha = raw[from + 3]!;
+      for (let k = 0; k < 3; k++) image.data[to + k] = alpha ? (raw[from + k]! * 255) / alpha : 0;
+      image.data[to + 3] = alpha;
+    }
+  }
+  return image;
 }
 
 // The shaders do arithmetic with these. If the core ever changes them, say so here

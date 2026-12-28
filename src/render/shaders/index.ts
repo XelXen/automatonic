@@ -1,4 +1,5 @@
 /** Shader sources. Every stage starts with `common.glsl`. */
+import { EXTENTS_GLSL } from '../extents';
 import bloomFragment from './bloom.frag?raw';
 import common from './common.glsl?raw';
 import creatureFragment from './creature.frag?raw';
@@ -33,5 +34,5 @@ export const PROGRAM_NAMES = Object.keys(SOURCES) as ProgramName[];
 
 export function sourcesOf(name: ProgramName): [vertex: string, fragment: string] {
   const [vertex, fragment] = SOURCES[name];
-  return [`${common}\n#line 1\n${vertex}`, `${common}\n#line 1\n${fragment}`];
+  return [`${common}\n${EXTENTS_GLSL}\n#line 1\n${vertex}`, `${common}\n#line 1\n${fragment}`];
 }
