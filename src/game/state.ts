@@ -14,7 +14,7 @@ import { USUAL } from './recipe';
 import type { Species } from './species';
 
 export type Tool = 'look' | 'feed' | 'stir' | 'strike' | 'release';
-export type Panel = 'recipes' | 'story' | 'share' | 'about';
+export type Panel = 'recipes' | 'story' | 'share' | 'about' | 'credits';
 
 // The world
 export const seed = signal(1);

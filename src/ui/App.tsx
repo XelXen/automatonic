@@ -22,6 +22,7 @@ import {
 import { About } from './About';
 import { IconButton } from './Button';
 import { Census } from './Census';
+import { Credits } from './Credits';
 import { GameContext } from './context';
 import { Menu } from './Menu';
 import { Recipes } from './Recipes';
@@ -87,6 +88,7 @@ export function App({ game }: { game: Game }) {
         {panel.value === 'story' && <Story />}
         {panel.value === 'share' && <Share />}
         {panel.value === 'about' && <About />}
+        {panel.value === 'credits' && <Credits />}
         {hidden.value && (
           <IconButton
             icon="look"

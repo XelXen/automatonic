@@ -46,6 +46,9 @@ const SCENES = {
   about: ({ state }) => {
     state.panel.value = 'about';
   },
+  credits: ({ state }) => {
+    state.panel.value = 'credits';
+  },
   sketch: ({ game }) => {
     game.openSketch(game.core.sketch(8, 5), 'Vermilion Snapper');
     setTimeout(() => {

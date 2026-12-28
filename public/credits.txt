@@ -1,7 +1,4 @@
-AUTOMATONIC
-===========
-
-A drop of water that paints itself.
+Automatonic is a drop of water that paints itself.
 
 Everything in it was made for this game, except for the following, which others made and
 kindly let everybody use.

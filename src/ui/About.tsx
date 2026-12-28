@@ -1,6 +1,9 @@
+import { version } from '../../package.json';
 import { hidden, panel } from '../game/state';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './Sheet';
+
+const HOME = 'https://github.com/XelXen/automatonic';
 
 const STEPS: { icon: IconName; title: string; text: string }[] = [
   {
@@ -61,8 +64,20 @@ export function About() {
         ))}
       </dl>
       <footer>
-        <a class="credits" href="credits.txt" target="_blank" rel="noreferrer">
+        <button
+          type="button"
+          class="quiet"
+          onClick={() => {
+            panel.value = 'credits';
+          }}
+        >
           Credits
+        </button>
+        <a class="quiet" href={HOME} target="_blank" rel="noreferrer">
+          Source
+        </a>
+        <a class="quiet" href={`${HOME}/releases`} target="_blank" rel="noreferrer">
+          Version {version}
         </a>
         <button
           type="button"
