@@ -1,7 +1,6 @@
 [package]
 name = "automatonic-sim"
 description = "The Automatonic simulation core: deterministic, dependency-free, headless."
-version.workspace = true
 edition.workspace = true
 publish.workspace = true
 

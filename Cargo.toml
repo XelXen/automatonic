@@ -2,8 +2,8 @@
 resolver = "2"
 members = ["crates/sim", "crates/sim-wasm", "crates/lab"]
 
+# The version of the game is in package.json, and nowhere else.
 [workspace.package]
-version = "0.1.0"
 edition = "2024"
 publish = false
 
@@ -20,9 +20,10 @@ codegen-units = 1
 panic = "abort"
 debug = false
 
-# Tests simulate hours of world time, so they are optimised too.
-[profile.test]
+# Tests simulate hours of world time, so the world is always optimised. The window around it
+# does not have to be.
+[profile.dev.package.automatonic-sim]
 opt-level = 3
 
-[profile.dev]
-opt-level = 2
+[profile.test.package.automatonic-sim]
+opt-level = 3

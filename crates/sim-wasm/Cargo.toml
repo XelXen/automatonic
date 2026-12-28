@@ -1,7 +1,6 @@
 [package]
 name = "automatonic-sim-wasm"
 description = "A thin C ABI around the simulation core, for the browser."
-version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
