@@ -21,14 +21,18 @@ cargo lab watch  [seed] [minutes] [ink=level ...]   one world, minute by minute
 cargo lab survey [worlds] [minutes] [ink=level ...] many worlds in parallel
 cargo lab taste  [worlds] [minutes]                 recipes from stdin, see `npm run taste`
 cargo lab fates  [seed] [minutes] [ink=level ...]   who dies of what
-cargo lab trial  [worlds] [minutes] [founder ...]   release founders into settled worlds
+cargo lab trial  [worlds] [minutes] [founder ...] [after=minutes]
+                                                    release founders into settled worlds
 cargo lab bench  [seconds]                          ticks per second
 cargo lab hash   [seed] [minutes]                   fingerprint of a run
 cargo lab schema                                    write src/sim/schema.ts
 ";
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    // How long a world settles before a trial begins, in minutes.
+    let after = args.iter().position(|a| a.starts_with("after=")).map(|i| args.remove(i));
+    let after = after.map_or(8, |a| a[6..].parse().expect("expected after=minutes"));
     let (inks, plain): (Vec<&str>, Vec<&str>) =
         args.iter().map(String::as_str).partition(|a| a.contains('='));
     let number = |i: usize, default: u64| {
@@ -40,7 +44,10 @@ fn main() {
         Some("survey") => survey(number(1, 16), number(2, 20), levels),
         Some("taste") => taste(number(1, 3), number(2, 14)),
         Some("fates") => fates(number(1, 1), number(2, 12), levels),
-        Some("trial") => trial(number(1, 4), number(2, 4), plain.get(3..).unwrap_or(&[]), levels),
+        Some("trial") => {
+            let names = plain.get(3..).unwrap_or(&[]);
+            trial(number(1, 4), number(2, 4), after, names, levels)
+        }
         Some("bench") => bench(number(1, 5)),
         Some("hash") => {
             let mut world = begin(number(1, 1), levels);

@@ -12,8 +12,6 @@ use automatonic_sim::species::{DIET_NAMES, DIETS};
 use crate::survey::in_parallel;
 use crate::{begin, minutes};
 
-/// Minutes a world gets to settle before anybody is released into it.
-const SETTLE: u64 = 8;
 const FAMILIES: usize = 4;
 
 #[derive(Default, Clone)]
@@ -93,22 +91,23 @@ fn release(save: &[u8], founder: usize, total: u64) -> Outcome {
     out
 }
 
-/// `names` picks some of the founders; without any, all of them have a go.
-pub fn trial(worlds: u64, total: u64, names: &[&str], levels: Levels) {
+/// Worlds settle for `after` minutes before anybody is released into them. `names`
+/// picks some of the founders; without any, all of them have a go.
+pub fn trial(worlds: u64, total: u64, after: u64, names: &[&str], levels: Levels) {
     let sorts: Vec<usize> = (0..FOUNDERS.len())
         .filter(|i| names.is_empty() || names.contains(&FOUNDERS[*i].name))
         .collect();
     assert!(!sorts.is_empty(), "the founders are {}", FOUNDERS.map(|s| s.name).join(", "));
     let settled = in_parallel(worlds, |i| {
         let mut world = begin(i + 1, levels);
-        minutes(&mut world, SETTLE);
+        minutes(&mut world, after);
         world.save()
     });
     let n = sorts.len();
     let outcomes = in_parallel(worlds * n as u64, |i| {
         release(&settled[i as usize / n], sorts[i as usize % n], total)
     });
-    println!("{FAMILIES} families each, released into {worlds} worlds after {SETTLE} min");
+    println!("{FAMILIES} families each, released into {worlds} worlds after {after} min");
     println!("alive in per cent of those released; energy per head and second");
     let minutes: String = (1..=total).map(|m| format!("{:>6}", format!("{m} min"))).collect();
     println!("{:<9}{minutes}  births starved killed aged | upkeep income  mostly from", "founder");
