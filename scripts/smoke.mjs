@@ -33,8 +33,13 @@ const look = () =>
       hash: location.hash,
     };
   });
-const skip = (ticks) =>
-  page.evaluate((ticks) => window.automatonic.sim.send({ type: 'skip', ticks }), ticks);
+/** Let the world run on for a while, as fast as it can. */
+const skip = async (seconds) => {
+  const until = (await look()).time + seconds;
+  const ticks = seconds * 30;
+  await page.evaluate((ticks) => window.automatonic.sim.send({ type: 'skip', ticks }), ticks);
+  while ((await look()).time < until) await wait(100);
+};
 const wait = (ms) => page.waitForTimeout(ms);
 const button = (name) => page.getByRole('button', { name, exact: true });
 
@@ -186,8 +191,7 @@ try {
   });
 
   await step('a reload goes on with the same drop', async () => {
-    await skip(3000);
-    await wait(1500);
+    await skip(100);
     await page.evaluate(() => window.automatonic.save());
     const before = await look();
     await page.reload();

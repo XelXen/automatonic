@@ -53,7 +53,7 @@ export const cargo = signal<{ genome: Genome; name: string } | null>(null);
 export const panel = signal<Panel | null>(null);
 export const shelf = signal<string | null>(null);
 export const style = signal<Style>('painted');
-export const sound = signal(false);
+export const sound = signal(true);
 /** The window is so narrow that things have to stand below each other. */
 export const narrow = signal(false);
 const slim = matchMedia('(max-width: 820px)');
