@@ -20,15 +20,21 @@ being told to. Nothing on screen is scripted.
 
 ## Vocabulary
 
-| Word          | Meaning                                                              |
-| ------------- | -------------------------------------------------------------------- |
-| **Drop**      | The world. A body of water with an edge.                             |
-| **Ink**       | One rule of the world, with a level from 0 to 100 %.                 |
-| **Recipe**    | A named set of ink levels, plus a seed. Shareable as a short code.   |
-| **Part**      | One cell of a body, with one job: leaf, mouth, jaw, tail, eye...     |
-| **Heart**     | The part every creature has. Holds the brain, glows with its energy. |
-| **Species**   | A lineage whose bodies are still recognisably alike.                 |
-| **Chronicle** | The history of the drop, written as it happens.                      |
+| Word           | Meaning                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| **Drop**       | The world. A body of water with an edge.                                                          |
+| **Ink**        | One rule of the world, with a level from none to full.                                            |
+| **Vial**       | What an ink is kept in. Drag the liquid up or down.                                               |
+| **Jar**        | Vials that belong together: sky, water, food, bodies, fate.                                       |
+| **Recipe**     | Levels of inks, plus a seed. It is the address of the page, so sharing a world is copying a link. |
+| **Part**       | One cell of a body, with one job: leaf, mouth, jaw, tail, eye...                                  |
+| **Heart**      | The part every creature has. Holds the brain, glows with its energy.                              |
+| **Species**    | A lineage whose bodies are still recognisably alike.                                              |
+| **Founder**    | One of the twelve body plans that life starts from.                                               |
+| **Stranger**   | Somebody who drifts in later.                                                                     |
+| **Chronicle**  | The history of the drop, written as it happens.                                                   |
+| **Sketchbook** | Where creatures are put together by hand.                                                         |
+| **Windowsill** | Where the last few drops wait that were left for another one.                                     |
 
 ## What makes it different
 
@@ -48,6 +54,31 @@ Automatonic changes four things.
   so every lineage has its own pigment and you can watch it drift.
 - **The water remembers.** Creatures stain the water with their pigment, so
   territories, migrations and massacres show up as washes of colour.
+
+## The desk
+
+The drop lies on a naturalist's desk, and the interface is what else lies there: paper,
+ink, a pencil. Nothing looks like a computer program, and nothing covers the drop for long.
+
+- **It begins by itself.** A short greeting, and a camera that already follows somebody. The
+  first touch hands the picture over, and the camera button gives it back.
+- **It steps aside.** After a few seconds without a touch, everything but the drop fades.
+- **The shelf** holds time, the five jars, and four ways to touch the water: look, feed,
+  stir, strike.
+- **Clicking somebody** opens a card: a name, a face, how they feel and what they are up to,
+  in a sentence. Below that, for those who look twice: what they have done so far, and their
+  brain at work.
+- **Pictures before words, words before numbers.** Levels are called "a pinprick" or
+  "everywhere". Digits are for counting heads and days.
+- **The sketchbook** is for whoever wants to join in: drag parts on to a body, see at once
+  whether it could live, and let it go.
+- **Three layouts**, for desks, for phones, and for phones held sideways.
+
+## How it should sound
+
+Nobody composed the music; the census plays it. The common species take turns in a slow bar
+of eight. Colour is the note, the place in the food chain is the octave, and numbers are
+loudness, so one can hear who is taking over. Come closer, and you hear them eat.
 
 ## How it should feel
 
