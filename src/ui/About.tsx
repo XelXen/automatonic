@@ -6,7 +6,7 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'look',
     title: 'Watch',
-    text: 'Nobody plays this game. Everything in the drop eats, flees, breeds and changes by itself. Click somebody to meet them.',
+    text: 'Nobody plays this game. Everything in the drop eats, flees, breeds and changes by itself. Pick somebody to meet them.',
   },
   {
     icon: 'jar',
@@ -61,6 +61,9 @@ export function About() {
         ))}
       </dl>
       <footer>
+        <a class="credits" href="credits.txt" target="_blank" rel="noreferrer">
+          Credits
+        </a>
         <button
           type="button"
           class="text-button"

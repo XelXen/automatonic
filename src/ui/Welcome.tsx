@@ -23,7 +23,7 @@ export function Welcome() {
     <aside class="welcome card">
       <p>
         <b>This world runs by itself.</b>
-        <span>Open a jar to change it, or click a creature to meet it.</span>
+        <span>Open a jar to change it, or pick a creature to meet it.</span>
       </p>
       <IconButton icon="close" label="Got it" tip="left" onClick={leave} />
       <svg viewBox="0 0 40 44" class="arrow" aria-hidden="true">
