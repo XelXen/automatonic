@@ -22,16 +22,12 @@ function post(message: Response, transfer: Transferable[] = []) {
 
 function step({ world, ticks, budget, spare }: Extract<Request, { type: 'step' }>) {
   const start = performance.now();
-  // Large batches run in slices so that a crowded world slows down gracefully
-  // instead of freezing the picture.
-  const slice = Math.max(1, Math.ceil(ticks / 16));
   let done = 0;
-  while (done < ticks) {
-    const n = Math.min(slice, ticks - done);
-    core.tick(n);
-    done += n;
-    if (performance.now() - start > budget) break;
-  }
+  // A crowded world slows down gracefully instead of freezing the picture.
+  do {
+    core.tick();
+    done++;
+  } while (done < ticks && performance.now() - start < budget);
   const packed = pack(core.publish(), spare);
   const now = performance.now();
   const due = now - speciesSent > SPECIES_EVERY_MS;

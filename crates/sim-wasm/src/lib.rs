@@ -94,9 +94,11 @@ pub extern "C" fn levels() -> usize {
     app.output.len()
 }
 
+/// One tick per call. Browsers start with quickly compiled code and only move on to the
+/// fast version when a function is called again, never in the middle of a loop.
 #[unsafe(no_mangle)]
-pub extern "C" fn tick(count: u32) {
-    with(|w| (0..count).for_each(|_| w.tick()));
+pub extern "C" fn tick() {
+    with(World::tick);
 }
 
 /// Pack the world. Returns pairs of address and length, in 32-bit words, for:

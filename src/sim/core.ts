@@ -17,7 +17,7 @@ interface Exports {
   create(seed: number, empty: boolean): void;
   set_level(ink: number, level: number): void;
   levels(): number;
-  tick(count: number): void;
+  tick(): void;
   publish(): number;
   species(): number;
   inspect(id: number): number;
@@ -85,8 +85,8 @@ export class Core {
     return this.receive(this.wasm.levels());
   }
 
-  tick(count: number) {
-    this.wasm.tick(count);
+  tick(count = 1) {
+    for (let i = 0; i < count; i++) this.wasm.tick();
   }
 
   /** Address and length in words of every section of a fresh snapshot. */
