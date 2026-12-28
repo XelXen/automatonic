@@ -3,11 +3,11 @@
 use crate::arena::{SCENT_DANGER, SCENT_FOOD};
 use crate::brain::Action;
 use crate::events::EventKind;
-use crate::founders::Founder;
+use crate::founders::{FOUNDERS, Founder};
 use crate::genome::{Genome, MAX_CELLS};
 use crate::math::{clamp01, lerp, normalize_or};
 use crate::parts::{Part, SPECS, knack};
-use crate::species::{Diet, Species};
+use crate::species::{DIETS, Diet, Species};
 use crate::tuning::*;
 use crate::world::{Form, SOIL_ENERGY, World};
 
@@ -60,7 +60,7 @@ impl World {
         let (cx, cy) = (cx * inv_mass, cy * inv_mass);
 
         let (mut tail, mut fin, mut shell, mut skew, mut width) = (0.0, 0.0, 0.0, 0.0f32, 0.0f32);
-        let mut inertia = 0.0;
+        let (mut inertia, mut foliage) = (0.0, 0.0);
         for i in 0..body.len {
             let (r, k) = (radius[i], base + i);
             let (x, y) = (at[i].0 - cx, at[i].1 - cy);
@@ -84,6 +84,9 @@ impl World {
                 Part::Leaf => {
                     f.leaf += whole;
                     f.leaf_tune += whole * body.tune[i];
+                    let sward = clamp01((self.cells.hp[k] - STUBBLE) / (1.0 - STUBBLE));
+                    f.ripe += m * sward * sward;
+                    foliage += m;
                 }
                 Part::Mouth => {
                     f.mouth += m;
@@ -109,6 +112,8 @@ impl World {
         }
         if f.leaf > 0.0 {
             f.leaf_tune /= f.leaf;
+            f.ripe /= foliage;
+            f.wood = foliage * inv_mass;
         }
         f.smell = f.smell.min(1.0);
         if f.mouth > 0.0 {
@@ -128,6 +133,8 @@ impl World {
         f.torque = TORQUE + (FIN_TORQUE * fin + TAIL_TORQUE * tail) * spin;
         f.skew = THRUST * skew / inertia.max(0.05) * 0.5;
         f.armour = (1.9 * shell * inv_mass).min(0.82);
+        // Shells, thorns and warning colours are advertisements as much as defences.
+        f.appeal = (1.0 - 0.6 * f.armour) / (1.0 + 3.0 * f.thorns + 7.0 * f.venom);
         f.anchor = (3.0 * f.root * inv_mass).min(1.0);
         f.calm = f.thrust + f.mouth + f.jaw + f.thorns + f.grip == 0.0;
         self.creatures[slot].form = f;
@@ -457,9 +464,10 @@ impl World {
     pub(crate) fn fate(&mut self) {
         if self.tick == FIRST_HUNT && self.rules.mutation.parts[Part::Jaw as usize] > 0.0 {
             // Hunters come once there is something to hunt.
-            for _ in 0..(self.arena.area / 5000.0).ceil() as usize {
+            for _ in 0..(self.arena.area / 8000.0).ceil() as usize {
                 self.arrive(Founder::Hunter, None);
             }
+            self.arrive(Founder::Eel, None);
         }
         if self.rng.chance(self.rules.strangers * DT) {
             let founder = self.pick_stranger();
@@ -478,29 +486,29 @@ impl World {
 
     /// Strangers tend to be whatever the drop is short of.
     fn pick_stranger(&mut self) -> Founder {
-        let (mut plants, mut sippers, mut grazers, mut hunters, mut pickers) = (0, 0, 0, 0, 0);
+        let mut have = [0.0f32; DIETS];
         for s in self.species.living() {
-            match main_diet(s) {
-                Diet::Light | Diet::Soil => plants += s.count,
-                Diet::Plankton => sippers += s.count,
-                Diet::Leaves | Diet::Siphon => grazers += s.count,
-                Diet::Flesh => hunters += s.count,
-                Diet::Carrion => pickers += s.count,
-            }
+            have[main_diet(s) as usize] += s.count as f32;
         }
-        let prey = plants + sippers + grazers;
-        let want = |have: u32, enough: f32| 0.15 + clamp01(1.0 - have as f32 / enough);
         let unit = self.arena.area / 1000.0;
-        let weights = [
-            want(plants, 6.0 * unit),
-            want(sippers, 5.0 * unit),
-            if plants > 40 { want(grazers, 3.0 * unit) } else { 0.05 },
-            if prey > 60 { want(hunters, 1.2 * unit) } else { 0.0 },
-            want(pickers, 1.0 * unit) * 0.5,
-            0.5,
-        ];
-        let pick = self.rng.weighted(&weights).unwrap_or(5);
-        crate::founders::FOUNDERS[pick]
+        let flesh = have.iter().sum::<f32>() - have[Diet::Light as usize] - have[Diet::Soil as usize];
+        let mut weights = [0.0; FOUNDERS.len()];
+        for (sort, weight) in FOUNDERS.iter().zip(&mut weights) {
+            // How many of this diet make the drop feel lived in, and whether there
+            // is anything for them to eat.
+            let (enough, fed) = match sort.diet {
+                Diet::Light => (10.0, true),
+                Diet::Plankton => (6.0, true),
+                Diet::Leaves => (3.0, have[Diet::Light as usize] > 6.0 * unit),
+                Diet::Flesh => (1.5, flesh > 5.0 * unit),
+                Diet::Carrion => (1.0, flesh > 5.0 * unit),
+                Diet::Soil => (1.0, true),
+                Diet::Siphon => (1.0, have[Diet::Light as usize] > 6.0 * unit),
+            };
+            let short = clamp01(1.0 - have[sort.diet as usize] / (enough * unit));
+            *weight = if fed { 0.12 + short } else { 0.02 };
+        }
+        FOUNDERS[self.rng.weighted(&weights).unwrap_or(0)].founder
     }
 
     /// Something heavy falls into the water.

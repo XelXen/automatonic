@@ -113,11 +113,36 @@ fn nothing_swims_without_tails_or_fins() {
     }
     genome.brain.reflex[Sense::Always as usize][Action::Swim as usize] = 3.0;
     genome.brain.reflex[Sense::Always as usize][Action::Turn as usize] = 2.0;
-    let slot = world.settle(&genome, (0.0, 0.0)).unwrap();
+    let slot = world.settle(&genome, (0.0, 0.0), 1).unwrap();
     for _ in 0..30 * 20 {
         world.tick();
     }
     let cr = &world.creatures[slot];
     let moved = (cr.x * cr.x + cr.y * cr.y).sqrt();
     assert!(moved < 0.5, "it swam {moved} units without a tail");
+}
+
+/// The default recipe has to be worth watching on any seed: plants, plankton eaters
+/// and more than a handful of species, still there after a quarter of an hour.
+#[test]
+fn the_default_drop_stays_alive() {
+    use automatonic_sim::main_diet;
+    use automatonic_sim::species::Diet;
+
+    let worlds: Vec<World> = std::thread::scope(|scope| {
+        let runs: Vec<_> =
+            (1..=4).map(|seed| scope.spawn(move || run(seed, DEFAULT_LEVELS, 900))).collect();
+        runs.into_iter().map(|run| run.join().unwrap()).collect()
+    });
+    let mut hunted = 0;
+    for w in &worlds {
+        let of = |diet: Diet| {
+            w.species.living().filter(|s| main_diet(s) == diet).map(|s| s.count).sum::<u32>()
+        };
+        assert!(of(Diet::Light) >= 40, "seed {}: {} plants", w.seed, of(Diet::Light));
+        assert!(of(Diet::Plankton) >= 30, "seed {}: {} sippers", w.seed, of(Diet::Plankton));
+        assert!(w.species.living().filter(|s| s.count >= 5).count() >= 6, "seed {}", w.seed);
+        hunted += (of(Diet::Flesh) >= 3) as usize;
+    }
+    assert!(hunted >= 2, "only {hunted} of 4 drops still have hunters");
 }

@@ -170,7 +170,7 @@ impl Rules {
             },
             lifespan: lerp(0.3, 1.7, l(Ink::Lifespan)),
             instinct: l(Ink::Instinct) * 1.25,
-            strangers: l(Ink::Strangers) * l(Ink::Strangers) * 0.35,
+            strangers: l(Ink::Strangers) * l(Ink::Strangers) * 0.16,
             plague: l(Ink::Plague) * 12.0,
             romance: l(Ink::Romance),
             chaos: l(Ink::Chaos) / 40.0,

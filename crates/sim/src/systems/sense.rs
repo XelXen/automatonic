@@ -136,6 +136,9 @@ impl World {
         let mut view = View::default();
         let me = &self.creatures[slot];
         let body = &self.bodies[slot];
+        // Eyes need light. In the dark, a lamp or a good nose is worth more.
+        let light = self.arena.brightness(me.x, me.y);
+        let sight = lerp(DARK_SIGHT, 1.0, clamp01(light * 5.0));
         let base = slot * MAX_CELLS;
         for i in 0..body.len {
             let k = base + i;
@@ -143,6 +146,7 @@ impl World {
                 continue;
             }
             let (range, cone) = eye_shape(self.cells.r[k], body.tune[i]);
+            let range = range * sight;
             // Eyes on the flanks still mostly look where the body is going.
             let (ox, oy) = body.dir[i];
             let (ex, ey) = normalize_or(ox * 0.45 + 0.8, oy * 0.45, (1.0, 0.0));
@@ -247,12 +251,11 @@ impl World {
                 view.danger.offer(dx, dy, near);
             }
             // Bigger than a mouthful is fine; much bigger than me is not.
-            let meaty = theirs.mass - theirs.leaf;
-            if mine.jaw > 0.0 && theirs.mass < mine.mass * 2.2 && meaty > theirs.mass * 0.35 {
-                view.prey.offer(dx, dy, near * (1.0 - 0.6 * theirs.armour));
+            if mine.jaw > 0.0 && theirs.mass < mine.mass * 2.2 && theirs.wood < 0.65 {
+                view.prey.offer(dx, dy, near * theirs.appeal);
             }
-            if mine.mouth > 0.0 && theirs.leaf > 0.0 {
-                view.food.offer(dx, dy, near * mine.taste);
+            if mine.mouth > 0.0 && theirs.ripe > 0.1 {
+                view.food.offer(dx, dy, near * mine.taste * (0.3 + 0.7 * theirs.ripe));
             }
         });
     }
@@ -266,5 +269,8 @@ impl World {
             && cr.acts[Action::Shock as usize] > 0.25
     }
 }
+
+/// What is left of an eye's range in complete darkness.
+const DARK_SIGHT: f32 = 0.35;
 
 const SHOCK_RESERVE: f32 = crate::tuning::SHOCK_COST * 2.0;

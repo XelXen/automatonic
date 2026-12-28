@@ -200,10 +200,9 @@ impl World {
                 let crush = self.cells.tune[a];
                 let power = BITE * area * (0.6 + 0.4 * bite) * lerp(1.0, 0.45, crush);
                 // Teeth are the wrong tool for plants: the leafier, the harder.
-                let soft = 1.0 - (theirs.leaf / theirs.mass.max(0.1)).min(1.0);
-                let wood = soft * soft;
+                let soft = (1.0 - theirs.wood) * (1.0 - theirs.wood);
                 let through = 1.0 - theirs.armour * (1.0 - 0.8 * crush);
-                let wound = self.wound(sb, b, power * wood * through * DT);
+                let wound = self.wound(sb, b, power * soft * through * DT);
                 let yields = if leafy { 0.5 } else { 1.0 } * mine.carnivore;
                 let gain = wound.energy * self.rules.flesh * yields;
                 self.ledger.heat += (wound.energy - gain) as f64;
@@ -223,10 +222,10 @@ impl World {
                 if kin || victim_part != Part::Leaf || !hungry {
                     return;
                 }
-                // The shorter a leaf was cropped, the harder it is to get at. Meadows
-                // recover from this; from being eaten to the ground they would not.
+                // The shorter a leaf was cropped, the harder it is to get at. Hungry
+                // grazers therefore move on while the meadow can still recover.
                 let sward = clamp01((self.cells.hp[b] - STUBBLE) / (1.0 - STUBBLE));
-                let beak = knack(self.cells.tune[a]) * sward;
+                let beak = knack(self.cells.tune[a]) * sward * sward;
                 let wound = self.wound(sb, b, GRAZE * area * beak * (1.0 - theirs.armour) * DT);
                 let gain = wound.energy * GRAZE_YIELD * mine.herbivore;
                 self.ledger.heat += (wound.energy - gain) as f64;
@@ -240,7 +239,11 @@ impl World {
             }
             Part::Thorn => {
                 if !kin {
-                    self.sting(sb, b, THORN_DAMAGE * area * (1.0 - theirs.armour) * DT);
+                    // A thorn pricks whoever runs into it, not whoever stands there.
+                    let (dx, dy) =
+                        (self.cells.vx[a] - self.cells.vx[b], self.cells.vy[a] - self.cells.vy[b]);
+                    let hit = clamp01((dx * dx + dy * dy).sqrt() / 3.0 - 0.15);
+                    self.sting(sb, b, THORN_DAMAGE * area * hit * (1.0 - theirs.armour) * DT);
                 }
             }
             Part::Grip => {

@@ -22,7 +22,7 @@ pub enum EventKind {
     Split,
     /// `a` species id.
     Extinct,
-    /// `a` species id. A newcomer from outside.
+    /// `a` species id, `b` how many. A family from outside.
     Arrival,
     /// `v` radius. Something fell into the water.
     Splash,

@@ -48,9 +48,9 @@ pub const PLANKTON: f32 = 2.6;
 /// Body area per second a unit jaw tears off.
 pub const BITE: f32 = 2.4;
 /// Leaf area per second a unit mouth crops.
-pub const GRAZE: f32 = 0.9;
+pub const GRAZE: f32 = 1.3;
 /// Share of a leaf that mouths cannot get at.
-pub const STUBBLE: f32 = 0.35;
+pub const STUBBLE: f32 = 0.45;
 /// Share of the energy in a leaf that a grazer can use.
 pub const GRAZE_YIELD: f32 = 0.55;
 /// Share of new plankton that buds off plankton already there.
@@ -74,10 +74,10 @@ pub const COMMON: f32 = 0.12;
 // --- weapons and defences ---------------------------------------------------------
 
 pub const THORN_DAMAGE: f32 = 1.1;
-pub const VENOM_DOSE: f32 = 2.4;
+pub const VENOM_DOSE: f32 = 10.0;
 /// Energy per second one unit of poison burns.
 pub const POISON_BURN: f32 = 0.55;
 pub const SHOCK_REACH: f32 = 3.6;
 pub const SHOCK_STUN: f32 = 1.6;
-pub const SHOCK_COST: f32 = 1.4;
+pub const SHOCK_COST: f32 = 0.4;
 pub const SIPHON: f32 = 1.1;

@@ -3,7 +3,7 @@
 use crate::arena::{Arena, Climate};
 use crate::brain::{ACTIONS, Action, HIDDEN, SENSES};
 use crate::events::{EventKind, Events};
-use crate::founders::Founder;
+use crate::founders::{FOUNDERS, Founder};
 use crate::genome::{Body, Genome, MAX_CELLS};
 use crate::grid::Grid;
 use crate::inks::{Levels, Rules};
@@ -38,6 +38,12 @@ pub struct Form {
     pub leaf: f32,
     /// 0 is a shade leaf, 1 a sun leaf.
     pub leaf_tune: f32,
+    /// Share of the foliage that a mouth can still get at.
+    pub ripe: f32,
+    /// Share of the body that is leaves, whether bitten or whole.
+    pub wood: f32,
+    /// How tempting the body looks to a hunter, 0 to 1.
+    pub appeal: f32,
     pub mouth: f32,
     /// 0 lives on plankton, 1 on leaves.
     pub taste: f32,
@@ -312,26 +318,26 @@ impl World {
         world
     }
 
-    /// Scatter founders and a first helping of plankton.
+    /// Scatter families of founders and a first helping of plankton. Hunters are left
+    /// out: they arrive once there is something to hunt.
     pub fn genesis(&mut self) {
         let area = self.arena.area;
         let some = |per: f32| (area / per).ceil() as usize;
-        for (founder, count) in [
-            (Founder::Flower, some(150.0)),
-            (Founder::Sipper, some(130.0)),
-            (Founder::Grazer, some(900.0)),
-            (Founder::Picker, some(1800.0)),
-            (Founder::Drifter, some(900.0)),
-        ] {
-            for _ in 0..count {
-                self.arrive(founder, None);
+        for sort in &FOUNDERS {
+            let families = match sort.founder {
+                Founder::Hunter | Founder::Eel => 0,
+                Founder::Flower => some(900.0),
+                Founder::Sipper => some(1100.0),
+                Founder::Grazer => some(5000.0),
+                _ => some(11_000.0),
+            };
+            for _ in 0..families {
+                self.arrive(sort.founder, None);
             }
         }
         for _ in 0..some(14.0) {
-            let (x, y) = self.arena.plankton_point(&self.rules, 0.0, &mut self.rng);
-            if self.motes.push(x, y, PLANKTON, false, 0.0) {
-                self.ledger.plankton += PLANKTON as f64;
-            }
+            let at = self.arena.plankton_point(&self.rules, 0.0, &mut self.rng);
+            self.add_plankton(at);
         }
     }
 
@@ -429,27 +435,35 @@ impl World {
         self.ledger.heat += (energy - kept) as f64;
     }
 
-    /// A newcomer from outside the drop. Returns its slot.
-    pub fn arrive(&mut self, founder: Founder, at: Option<(f32, f32)>) -> Option<usize> {
+    /// A family of newcomers from outside the drop.
+    pub fn arrive(&mut self, founder: Founder, at: Option<(f32, f32)>) {
         let genome = founder.genome(&mut self.rng, self.rules.instinct, &self.rules.mutation);
-        let margin = 2.0;
-        let at = at.unwrap_or_else(|| {
-            if founder == Founder::Flower {
-                // Seeds that land in the dark would only starve.
-                for _ in 0..12 {
-                    let (x, y) = self.arena.random_point(&mut self.rng, margin);
-                    if self.rng.chance(self.arena.sunniness(&self.rules, x, y)) {
-                        return (x, y);
-                    }
-                }
-            }
-            self.arena.random_point(&mut self.rng, margin)
-        });
-        self.settle(&genome, at)
+        let family = FOUNDERS[founder as usize].family;
+        let at = at.unwrap_or_else(|| self.landing(founder));
+        self.settle(&genome, at, family);
     }
 
-    /// Place a grown creature with the given genome as the first of its species.
-    pub fn settle(&mut self, genome: &Genome, at: (f32, f32)) -> Option<usize> {
+    /// Where a founder of this sort stands a chance.
+    fn landing(&mut self, founder: Founder) -> (f32, f32) {
+        let diet = FOUNDERS[founder as usize].diet;
+        for _ in 0..12 {
+            let (x, y) = self.arena.random_point(&mut self.rng, 2.0);
+            let sunny = self.arena.sunniness(&self.rules, x, y);
+            let fit = match diet {
+                Diet::Light | Diet::Leaves => sunny,
+                Diet::Plankton | Diet::Soil => 1.0 - 0.9 * sunny,
+                _ => 1.0,
+            };
+            if self.rng.chance(fit) {
+                return (x, y);
+            }
+        }
+        self.arena.random_point(&mut self.rng, 2.0)
+    }
+
+    /// Found a species with `count` grown members around a point. Returns the slot of
+    /// the first one, or nothing when the drop is full.
+    pub fn settle(&mut self, genome: &Genome, at: (f32, f32), count: usize) -> Option<usize> {
         if self.is_full() {
             return None;
         }
@@ -458,15 +472,31 @@ impl World {
         let size = 0.8;
         let energy = full * STORE * 0.5;
         let species = self.species.found(genome, &body, 0, self.tick);
-        let heading = self.rng.unit();
-        let slot = self.place(genome, body, species, size, energy, at, heading)?;
-        self.ledger.arrivals += (energy + full * FLESH * size * size) as f64;
-        self.totals.arrivals += 1;
         let id = self.species.get(species).id;
-        if self.tick > 0 {
-            self.events.push(EventKind::Arrival, at, id, 0, 0.0);
+        let mut first = None;
+        for i in 0..count {
+            let mut spot = at;
+            for _ in 0..8 {
+                let (dx, dy) = self.rng.unit();
+                let r = self.rng.f32().sqrt() * 2.6 * (count as f32).sqrt() * (i > 0) as u8 as f32;
+                spot = (at.0 + dx * r, at.1 + dy * r);
+                if self.arena.shore_at(spot.0, spot.1) < -1.0 {
+                    break;
+                }
+            }
+            let heading = self.rng.unit();
+            let slot = self.place(genome, body, species, size, energy, spot, heading);
+            if slot.is_none() {
+                break;
+            }
+            first = first.or(slot);
+            self.ledger.arrivals += (energy + full * FLESH * size * size) as f64;
+            self.totals.arrivals += 1;
         }
-        Some(slot)
+        if self.tick > 0 {
+            self.events.push(EventKind::Arrival, at, id, count as u32, 0.0);
+        }
+        first
     }
 
     /// Whether there is no room for another creature.
