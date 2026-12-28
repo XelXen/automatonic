@@ -20,6 +20,7 @@ import { IconButton } from './Button';
 import { useGame } from './context';
 import { Glyph, Icon, type IconName } from './icons';
 import { INK_FACES, JARS, type JarFace, wordFor } from './inks';
+import { sideways } from './strip';
 import { Vial } from './Vial';
 
 export function Shelf() {
@@ -228,7 +229,7 @@ function Tray({ jar }: { jar: JarFace }) {
           <Icon name="reset" size={17} /> Put back
         </button>
       </header>
-      <div class="vials" style={{ '--columns': columnsFor(jar.inks.length) }}>
+      <div class="vials" onWheel={sideways}>
         {jar.inks.map((key) => (
           <Vial
             key={key}
@@ -242,12 +243,6 @@ function Tray({ jar }: { jar: JarFace }) {
       </div>
     </section>
   );
-}
-
-/** On small screens the vials stand in several even rows. */
-function columnsFor(vials: number) {
-  const rows = Math.ceil(vials / 7);
-  return Math.ceil(vials / rows);
 }
 
 // ----------------------------------------------------------------------------- tools

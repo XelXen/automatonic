@@ -57,13 +57,20 @@ export const style = signal<Style>('painted');
 /** How many pixels this machine can paint in time, as far as we have found out. */
 export const pixels = signal(USUAL_PIXELS);
 export const sound = signal(true);
-/** The window is so narrow that things have to stand below each other. */
-export const narrow = signal(false);
-const slim = matchMedia('(max-width: 820px)');
-slim.addEventListener('change', () => {
-  narrow.value = slim.matches;
-});
-narrow.value = slim.matches;
+/**
+ * How the interface is laid out: side by side, below each other on a phone held upright,
+ * or in one compact row on a phone held sideways. The style sheets ask the same.
+ */
+export type Layout = 'wide' | 'narrow' | 'low';
+export const layout = signal<Layout>('wide');
+const upright = matchMedia('(max-width: 599px), (max-width: 820px) and (min-height: 561px)');
+const sideways = matchMedia('(min-width: 600px) and (max-height: 560px)');
+const arrange = () => {
+  layout.value = upright.matches ? 'narrow' : sideways.matches ? 'low' : 'wide';
+};
+upright.addEventListener('change', arrange);
+sideways.addEventListener('change', arrange);
+arrange();
 
 /** The drop is so close that it reaches under the interface. */
 export const near = signal(false);

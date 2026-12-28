@@ -56,6 +56,28 @@
 .app.idle {
   cursor: none;
 }
+/* Scrollbars like a stroke of the pen, clear of the round corners. */
+.app ::-webkit-scrollbar {
+  width: 14px;
+  height: 13px;
+}
+.app ::-webkit-scrollbar-track {
+  margin: 24px;
+}
+.app ::-webkit-scrollbar-thumb {
+  background: rgb(42 35 64 / 0.24) content-box;
+  border: 4px solid transparent;
+  border-radius: 9px;
+}
+.app ::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(42 35 64 / 0.42);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .app * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(42 35 64 / 0.25) transparent;
+  }
+}
 /* Once nobody needs them, the tools leave the table to the drop. */
 .app > * {
   transition:

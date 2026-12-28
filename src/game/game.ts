@@ -48,6 +48,8 @@ const SAVE_EVERY = 20;
 /** Seconds a drop has to live before anybody would miss it. */
 const MISSED_AFTER = DAY_SECONDS / 2;
 const KEPT = 'kept';
+/** What the interface of the sketchbook takes away above, below, and from both sides. */
+const EASEL = { wide: [70, 190, 560], narrow: [170, 340, 0], low: [46, 100, 500] } as const;
 
 export type Observer = (snapshot: Snapshot, frame: Frame) => void;
 
@@ -553,9 +555,8 @@ export class Game {
 
   /** Where the model stands in the sketchbook: the middle of the free space. */
   get easel() {
-    const narrow = state.narrow.value;
-    const [top, bottom] = narrow ? [170, 340] : [70, 190];
-    const room = Math.min(innerWidth - (narrow ? 0 : 560), innerHeight - top - bottom);
+    const [top, bottom, sides] = EASEL[state.layout.value];
+    const room = Math.min(innerWidth - sides, innerHeight - top - bottom);
     return { scale: room / 8.6, x: innerWidth / 2, y: top + (innerHeight - top - bottom) / 2 };
   }
 

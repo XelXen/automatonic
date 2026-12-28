@@ -32,6 +32,7 @@ import { useGame } from './context';
 import { Icon } from './icons';
 import { PartPicture } from './PartPicture';
 import { Portrait } from './Portrait';
+import { sideways } from './strip';
 
 /** How far from the skin a part still snaps on, in world units. */
 const REACH = 1.5;
@@ -382,7 +383,7 @@ const STOPS = 24;
 const strip = (from: number, to: number) =>
   `linear-gradient(to right, ${Array.from({ length: STOPS + 1 }, (_, i) => css(from + ((to - from) * i) / STOPS)).join(', ')})`;
 const RING = strip(0, 1);
-const PATTERNS = ['Plain', 'Spots', 'Stripes', 'Mask'];
+const PATTERNS = ['Plain', 'Spots', 'Stripes', 'Line'];
 
 function Paint({ genome }: { genome: Genome }) {
   const [hue, accent, pattern] = [genome[2]!, genome[3]!, genome[4]!];
@@ -430,7 +431,7 @@ function Models({ genome }: { genome: Genome }) {
     update({ name });
   };
   return (
-    <div class="models" role="group" aria-label="Start from">
+    <div class="models" role="group" aria-label="Start from" onWheel={sideways}>
       <button
         type="button"
         data-tip="Start from nothing"

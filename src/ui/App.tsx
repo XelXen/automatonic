@@ -7,7 +7,7 @@ import {
   dark,
   hidden,
   idle,
-  narrow,
+  layout,
   near,
   notice,
   panel,
@@ -35,17 +35,29 @@ import { Wordmark } from './Wordmark';
 
 /** Seconds without a touch after which the interface steps back. */
 const PATIENCE = 7;
+/** What the shelf takes away from the drop, and an open jar on top of it. */
+const SHELF = { wide: 104, narrow: 170, low: 66 };
+const TRAY = { wide: 296, narrow: 280, low: 176 };
+/** The same for the card of a creature, which lies above the shelf or on the right. */
+const CARD = {
+  wide: { above: 0, right: 330 },
+  narrow: { above: 218, right: 0 },
+  low: { above: 0, right: 388 },
+};
 
 export function App({ game }: { game: Game }) {
   useIdle();
   useSignalEffect(() => {
     const quiet = hidden.value || idle.value;
-    const slim = narrow.value;
+    const fit = layout.value;
+    const card = selected.value ? CARD[fit] : { above: 0, right: 0 };
+    // Whoever turns a knob wants to see what it does.
+    const tray = shelf.value ? Math.min(TRAY[fit], innerHeight * 0.4) : 0;
     game.setInsets({
-      top: slim && !quiet ? 116 : 10,
-      bottom: quiet ? 10 : slim ? 170 : 104,
+      top: fit === 'narrow' && !quiet ? 116 : 10,
+      bottom: quiet ? 10 : SHELF[fit] + Math.max(tray, card.above),
       left: 0,
-      right: selected.value && !slim ? 330 : 0,
+      right: card.right,
     });
   });
 

@@ -137,9 +137,9 @@ export const INK_FACES: Record<InkKey, InkFace> = {
   instinct: { label: 'Instinct', words: ['born clueless', 'dim', 'fair', 'sharp', 'born wise'] },
   strangers: {
     label: 'Strangers',
-    words: ['never', 'rarely', 'now and then', 'often', 'all the time'],
+    words: ['never', 'rarely', 'at times', 'often', 'all the time'],
   },
-  plague: { label: 'Plague', words: ['never', 'mild', 'now and then', 'fierce', 'merciless'] },
+  plague: { label: 'Plague', words: ['never', 'mild', 'at times', 'fierce', 'merciless'] },
   romance: {
     label: 'Romance',
     words: ['one parent', 'flings', 'some couples', 'mostly couples', 'always two'],

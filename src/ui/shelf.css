@@ -199,22 +199,33 @@
   color: var(--ink);
   font-weight: 650;
 }
+/* One row to swipe through, so that the drop stays in view. Up and down pours. */
 .vials {
   display: flex;
-  justify-content: center;
-  gap: 4px 2px;
-  margin-top: 6px;
+  gap: 2px;
+  margin: 3px -22px 0;
+  padding: 4px 22px 5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  mask-image: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent);
 }
 
 .vial {
+  flex: 0 0 68px;
   display: grid;
   justify-items: center;
-  width: 68px;
   padding: 5px 0 4px;
   cursor: ns-resize;
-  touch-action: none;
+  touch-action: pan-x;
   border-radius: var(--cut-small);
   transition: background 0.15s;
+}
+/* In the middle if there is room, and all within reach if there is not. */
+.vial:first-child {
+  margin-left: auto;
+}
+.vial:last-child {
+  margin-right: auto;
 }
 .vial:hover {
   background: var(--tint);
@@ -266,12 +277,8 @@
   .board {
     gap: 12px;
   }
-  .vials {
-    display: grid;
-    grid-template-columns: repeat(var(--columns), minmax(0, 68px));
-  }
 }
-@media (max-width: 820px) {
+@media (max-width: 599px), (max-width: 820px) and (min-height: 561px) {
   .shelf {
     left: 8px;
     right: 8px;
@@ -307,12 +314,13 @@
     font-size: 11px;
   }
   .tray {
-    padding: 12px 8px;
-    max-height: 62vh;
-    overflow-y: auto;
+    width: 100%;
+    max-width: none;
+    padding: 12px 8px 6px;
   }
   .tray header {
     flex-wrap: wrap;
+    gap: 0 14px;
     padding: 0 8px;
   }
   .tray header p {
@@ -321,8 +329,12 @@
     font-size: 13.5px;
     min-height: 2.8em;
   }
+  .vials {
+    margin: 0 -8px;
+    padding: 4px 14px 5px;
+  }
   .vial {
-    width: auto;
+    flex-basis: 60px;
   }
   .vial .tube {
     width: 38px;
@@ -333,6 +345,87 @@
   }
   .vial .word {
     max-width: 100%;
+    font-size: 10.5px;
+  }
+}
+@media (min-width: 600px) and (max-height: 560px) {
+  .shelf {
+    left: 8px;
+    right: 8px;
+    bottom: 5px;
+    gap: 15px;
+  }
+  .board {
+    gap: 6px;
+    padding: 3px 12px;
+  }
+  .dial {
+    display: none;
+  }
+  .board .icon-button {
+    width: 33px;
+    height: 36px;
+  }
+  .jars {
+    gap: 0;
+    margin-top: -20px;
+  }
+  .jar {
+    width: 54px;
+    font-size: 12px;
+  }
+  .bottle {
+    width: 45px;
+  }
+  .jar .changes {
+    right: 3px;
+    top: 8px;
+  }
+  .tool {
+    width: 45px;
+    padding: 5px 0 4px;
+    font-size: 11px;
+  }
+  .tray {
+    max-width: 100%;
+    padding: 9px 18px 3px;
+  }
+  .tray header {
+    min-height: 0;
+    white-space: nowrap;
+  }
+  .tray h2 {
+    font-size: 19px;
+  }
+  .tray header p {
+    overflow: hidden;
+    font-size: 13px;
+    text-overflow: ellipsis;
+  }
+  .vials {
+    margin: 0 -18px;
+    padding: 3px 18px;
+  }
+  .vial {
+    flex-basis: 60px;
+    padding: 2px 0;
+  }
+  .vial .picture {
+    height: 31px;
+  }
+  .vial .portrait {
+    width: 34px;
+    height: 34px;
+  }
+  .vial .tube {
+    width: 29px;
+  }
+  .vial .name {
+    margin-top: 1px;
+    font-size: 11.5px;
+  }
+  .vial .word {
+    height: 14px;
     font-size: 10.5px;
   }
 }

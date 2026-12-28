@@ -13,6 +13,9 @@ const FULL = 15;
 const EMPTY = 101;
 const HEIGHT = 112;
 
+/** Movement in pixels after which a finger is pouring, not swiping past. */
+const SLACK = 4;
+
 const WAVE =
   'M-44 0c5.5-3 11-3 16.5 0s11 3 16.5 0 11-3 16.5 0 11 3 16.5 0 11-3 16.5 0 11 3 16.5 0V110H-44z';
 
@@ -28,6 +31,8 @@ export function Vial({ ink, hue, onAttend }: Props) {
   const game = useGame();
   const id = useId();
   const tube = useRef<SVGSVGElement>(null);
+  /** Where a finger came down that has not made up its mind yet. */
+  const undecided = useRef<number | null>(null);
   const index = INK_KEYS.indexOf(ink);
   const level = levels.value[index]!;
   const usual = USUAL[index]!;
@@ -73,10 +78,22 @@ export function Vial({ ink, hue, onAttend }: Props) {
       onFocus={() => onAttend(ink)}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
-        pour(event);
+        if (event.pointerType === 'touch') undecided.current = event.clientY;
+        else pour(event);
       }}
       onPointerMove={(event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) pour(event);
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        const from = undecided.current;
+        if (from !== null && Math.abs(event.clientY - from) < SLACK) return;
+        undecided.current = null;
+        pour(event);
+      }}
+      onPointerUp={(event) => {
+        if (undecided.current !== null) pour(event);
+        undecided.current = null;
+      }}
+      onPointerCancel={() => {
+        undecided.current = null;
       }}
       onDblClick={() => set(usual)}
       onKeyDown={(event) => {
