@@ -18,6 +18,9 @@ const SCENES = {
   sky: ({ state }) => {
     state.shelf.value = 'sky';
   },
+  water: ({ state }) => {
+    state.shelf.value = 'water';
+  },
   bodies: ({ state }) => {
     state.shelf.value = 'bodies';
   },
@@ -79,6 +82,7 @@ try {
         game.sim.send({ type: 'skip', ticks: Math.round(skip / 12) });
         await new Promise((done) => setTimeout(done, 480));
       }
+      while (state.clock.value.time < skip / 30) await new Promise(requestAnimationFrame);
       game.intro = 1;
       await new Promise((done) => setTimeout(done, 1500));
     },

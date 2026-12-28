@@ -7,7 +7,12 @@ import { createServer, preview } from 'vite';
 async function serve(built) {
   const options = { port: 0, strictPort: false };
   if (built) return preview({ preview: options, logLevel: 'error' });
-  const server = await createServer({ server: { ...options, hmr: false }, logLevel: 'error' });
+  const server = await createServer({
+    server: { ...options, hmr: false },
+    // Bundled dependencies live in a folder that servers running side by side fight over.
+    optimizeDeps: { noDiscovery: true, include: [] },
+    logLevel: 'error',
+  });
   return server.listen();
 }
 
@@ -15,6 +20,7 @@ export async function openGame({
   width = 1600,
   height = 1000,
   ratio = 1,
+  touch = false,
   query = '',
   built = false,
 } = {}) {
@@ -27,6 +33,8 @@ export async function openGame({
       browser = await chromium.launch({
         channel,
         args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=default'],
+        // Whoever plays has scrollbars, so pictures should have them too.
+        ignoreDefaultArgs: ['--hide-scrollbars'],
       });
       break;
     } catch {
@@ -35,7 +43,11 @@ export async function openGame({
   }
   if (!browser) throw new Error('needs Chrome or Edge');
 
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: ratio });
+  const page = await browser.newPage({
+    viewport: { width, height },
+    deviceScaleFactor: ratio,
+    hasTouch: touch,
+  });
   const problems = [];
   let fail;
   const crash = new Promise((_, reject) => {
