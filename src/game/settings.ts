@@ -1,6 +1,6 @@
 /** Small choices that the browser remembers between visits. */
 import { effect } from '@preact/signals';
-import { pixels, sound, style } from './state';
+import { pixels, sound, style, welcome } from './state';
 
 const KEY = 'automatonic';
 
@@ -10,6 +10,7 @@ export function rememberSettings() {
     if (typeof saved.sound === 'boolean') sound.value = saved.sound;
     if (saved.style === 'pixel' || saved.style === 'painted') style.value = saved.style;
     if (saved.pixels > 0) pixels.value = saved.pixels;
+    if (saved.welcome === false) welcome.value = false;
   } catch {
     // Then everything is as it was made.
   }
@@ -18,6 +19,7 @@ export function rememberSettings() {
       sound: sound.value,
       style: style.value,
       pixels: pixels.value,
+      welcome: welcome.value,
     });
     try {
       localStorage.setItem(KEY, now);

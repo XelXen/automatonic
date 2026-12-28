@@ -2,7 +2,8 @@
 //
 //   npm run ui -- out/ui size=1600x1000 only=tray,card seed=4 skip=4000
 //
-// Without `only` it goes through all of them.
+// Without `only` it goes through all of them. recipe="Deep Winter" picks a world from the
+// cookbook instead of a seed, and skip=11250 (ticks) ends at midnight.
 import { mkdirSync } from 'node:fs';
 import { openGame } from './browser.mjs';
 
@@ -45,10 +46,16 @@ const SCENES = {
       state.sketch.value = { ...state.sketch.value, picked: 1 };
     }, 100);
   },
+  welcome: ({ state }) => {
+    state.welcome.value = true;
+  },
   tour: ({ state }) => {
     state.tour.value = true;
   },
 };
+
+/** Milliseconds until there is something to see: notes fade in, and tours get going. */
+const PATIENCE = { welcome: 3500, tour: 12_000 };
 
 mkdirSync(folder, { recursive: true });
 const { page, problems, until, close } = await openGame({
@@ -59,13 +66,14 @@ const { page, problems, until, close } = await openGame({
 try {
   await until(() => window.automatonic?.snapshot);
   await page.evaluate(
-    async ({ seed, skip, style }) => {
+    async ({ seed, recipe, skip, style }) => {
       const state = await import('/src/game/state.ts');
       const game = window.automatonic;
       window.scene = { game, state };
       state.tour.value = false;
       state.style.value = style;
-      game.create({ seed, inks: {} });
+      const { COOKBOOK } = await import('/src/game/cookbook.ts');
+      game.create(COOKBOOK.find((dish) => dish.name === recipe) ?? { seed, inks: {} });
       // In several steps, so that there is a history to look at.
       for (let i = 0; i < 12; i++) {
         game.sim.send({ type: 'skip', ticks: Math.round(skip / 12) });
@@ -76,6 +84,7 @@ try {
     },
     {
       seed: Number(options.seed ?? 4),
+      recipe: options.recipe,
       skip: Number(options.skip ?? 9000),
       style: options.style ?? 'painted',
     },
@@ -88,13 +97,13 @@ try {
       state.shelf.value = null;
       state.sketch.value = null;
       state.tour.value = false;
+      state.welcome.value = false;
       state.idle.value = false;
       game.showAll();
     });
     await page.mouse.move(width / 2 + Math.random() * 9, 60);
     await page.evaluate(`(${scene})(window.scene)`);
-    // The interface steps back after a while, and the camera gets going.
-    await page.waitForTimeout(name === 'tour' ? 12_000 : 1000);
+    await page.waitForTimeout(PATIENCE[name] ?? 1000);
     await page.screenshot({ path: `${folder}/${name}.png` });
     console.log(`${folder}/${name}.png`);
   }

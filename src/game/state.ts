@@ -71,6 +71,8 @@ export const near = signal(false);
 export const idle = signal(false);
 export const hidden = signal(false);
 export const begun = signal(false);
+/** Somebody is here for the first time and has not found out yet what to do. */
+export const welcome = signal(true);
 export const trouble = signal('');
 /** A short notice, and a number that tells it from the previous one. */
 export const notice = signal<{ text: string; id: number } | null>(null);

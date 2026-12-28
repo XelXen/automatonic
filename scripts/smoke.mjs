@@ -85,6 +85,7 @@ try {
     assert.ok(creatures > 20, `only ${creatures} creatures`);
     assert.ok(species.length > 5);
     assert.match(hash, /^#seed=\d+$/);
+    assert.ok(await page.locator('.welcome').isVisible(), 'newcomers are told what to do');
   });
 
   await step('a click on a creature opens its card', async () => {
@@ -104,6 +105,7 @@ try {
     await wait(700);
     assert.ok((await look()).selected > 0);
     assert.ok(await page.locator('.specimen h2').isVisible());
+    assert.equal(await page.locator('.welcome').count(), 0, 'whoever clicks has understood');
     await page.keyboard.press('Escape');
     await wait(400);
     assert.equal((await look()).selected, 0);
@@ -198,6 +200,7 @@ try {
     await until(() => window.automatonic?.snapshot);
     await wait(600);
     const after = await look();
+    assert.equal(await page.locator('.welcome').count(), 0, 'nobody is new twice');
     assert.ok(after.time >= before.time - 1, `${after.time} is before ${before.time}`);
     assert.ok(after.time < before.time + 20);
     assert.equal(after.hash, before.hash);
@@ -205,6 +208,28 @@ try {
     assert.equal(after.name, before.name);
   });
 
+  await step('a drop from an older version begins again', async () => {
+    const before = await look();
+    await page.evaluate(async () => {
+      const { fromTable, keepOnTable } = await import('/src/game/drops.ts');
+      const game = window.automatonic;
+      await game.save();
+      const saved = await fromTable();
+      // The version is the second word of what the core writes.
+      new DataView(saved.data.buffer, saved.data.byteOffset).setUint32(4, 1, true);
+      game.save = async () => {};
+      await keepOnTable(saved);
+    });
+    await page.reload();
+    await until(() => window.automatonic?.snapshot);
+    await page.locator('.notice', { hasText: 'begins again' }).waitFor({ timeout: 3000 });
+    await wait(600);
+    const after = await look();
+    assert.ok(after.time < 20 && after.creatures > 0);
+    assert.equal(after.hash, before.hash);
+    assert.equal(after.name, before.name);
+    await skip(100);
+  });
   await step('a drop that was left waits on the windowsill', async () => {
     const before = await look();
     await button('Recipes').click();

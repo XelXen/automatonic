@@ -16,6 +16,7 @@ import {
   sketch,
   tour,
   trouble,
+  welcome,
 } from '../game/state';
 import { About } from './About';
 import { IconButton } from './Button';
@@ -28,6 +29,7 @@ import { Shelf } from './Shelf';
 import { Sketchbook } from './Sketchbook';
 import { Specimen } from './Specimen';
 import { Story } from './Story';
+import { Welcome } from './Welcome';
 import { Caption, Whispers } from './Whispers';
 import { Wordmark } from './Wordmark';
 
@@ -65,6 +67,7 @@ export function App({ game }: { game: Game }) {
         <Caption />
         <Specimen />
         <Shelf />
+        {begun.value && welcome.value && <Welcome />}
         <Sketchbook />
         {panel.value === 'recipes' && <Recipes />}
         {panel.value === 'story' && <Story />}
@@ -108,7 +111,8 @@ function useIdle() {
     const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin'] as const;
     for (const name of events) addEventListener(name, stir, { passive: true });
     const timer = setInterval(() => {
-      const busy = panel.value || shelf.value || sketch.value || (selected.value && !tour.value);
+      const reading = panel.value || welcome.value || (selected.value && !tour.value);
+      const busy = reading || shelf.value || sketch.value;
       idle.value = !busy && performance.now() - last > PATIENCE * 1000;
     }, 500);
     return () => {

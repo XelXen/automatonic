@@ -1,5 +1,5 @@
 import './paper.css';
-import { caption, chronicle, heard, living, selected, tour } from '../game/state';
+import { caption, chronicle, heard, living, selected, tour, welcome } from '../game/state';
 import { css } from '../render/palette';
 import { useGame } from './context';
 
@@ -27,7 +27,8 @@ export function Whispers() {
 export function Caption() {
   const game = useGame();
   const { value } = caption;
-  if (!tour.value || !value || selected.value || living.value.length === 0) return null;
+  if (!tour.value || welcome.value || !value || selected.value) return null;
+  if (living.value.length === 0) return null;
   const species = game.book.all.get(value.species);
   if (!species) return null;
   return (
