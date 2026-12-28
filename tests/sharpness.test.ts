@@ -36,7 +36,10 @@ test('a slow machine soon gets a picture that it can paint in time', () => {
 
 test('a slow screen is no reason for a softer picture', () => {
   const sharpness = new Sharpness();
-  play(sharpness, 1920 * 1080, 1e9, 30);
+  for (let seconds = 0; seconds < 60; seconds++) {
+    play(sharpness, 1920 * 1080, 1e9, 30, 1);
+    expect(sharpness.settled).toBe(USUAL_PIXELS);
+  }
   expect(sharpness.pixels).toBe(USUAL_PIXELS);
 });
 

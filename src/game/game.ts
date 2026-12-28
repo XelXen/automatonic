@@ -109,6 +109,7 @@ export class Game {
     void recall<state.Kept[]>(KEPT).then((kept) => {
       state.kept.value = kept ?? [];
     });
+    this.sharpness.pixels = state.pixels.value;
     this.last = performance.now();
     requestAnimationFrame((now) => this.loop(now));
   }
@@ -596,9 +597,8 @@ export class Game {
     // Art pixels are so big that there are never too many of them.
     if (state.style.value === 'pixel') return;
     const most = this.canvas.width * this.canvas.height;
-    this.sharpness.pixels = state.pixels.value;
     this.sharpness.observe(elapsed, most);
-    state.pixels.value = this.sharpness.pixels;
+    state.pixels.value = this.sharpness.settled;
     this.painter.quality = this.sharpness.quality(most);
   }
 

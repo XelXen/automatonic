@@ -44,6 +44,11 @@ export class Sharpness {
     this.judge(pace, most);
   }
 
+  /** The last number that proved itself, for next time. */
+  get settled() {
+    return this.trial?.from ?? this.pixels;
+  }
+
   private get trying() {
     if (!this.trial) return null;
     return this.pixels > this.trial.from ? 'more' : 'less';
