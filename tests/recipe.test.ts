@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { decode, encode, inksOf, levelsOf, USUAL } from '../src/game/recipe';
+import { decode, encode, findRecipe, inksOf, levelsOf, USUAL } from '../src/game/recipe';
 
 test('the usual drop is just a seed', () => {
   expect(encode({ seed: 42, inks: inksOf(USUAL) })).toBe('seed=42');
@@ -26,4 +26,12 @@ test('nonsense in a link is ignored', () => {
     seed: 7,
     inks: { sun: 1, night: 0 },
   });
+});
+
+test('finds the recipe in whatever was pasted', () => {
+  const recipe = { seed: 5, inks: { night: 1 }, empty: true };
+  expect(findRecipe(encode(recipe))).toEqual(recipe);
+  expect(findRecipe(`https://example.com/drop/#${encode(recipe)}`)).toEqual(recipe);
+  expect(findRecipe(`Look at (${encode(recipe)}), so many teeth!`)).toEqual(recipe);
+  expect(findRecipe('Nothing in here, not even a poppyseed=5')).toBeNull();
 });

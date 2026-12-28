@@ -245,6 +245,19 @@ try {
     assert.equal(now.hash, '#seed=77&night=100');
   });
 
+  await step('so does a recipe that is pasted into the share sheet', async () => {
+    await button('Share').click();
+    const field = page.locator('.share input');
+    assert.match(await field.inputValue(), /^http.+#seed=77&night=100$/);
+    await field.fill('Look at this! https://example.com/#seed=88&jaw=90, so many teeth');
+    await field.press('Enter');
+    await wait(900);
+    const now = await look();
+    assert.ok(now.time < 30);
+    assert.equal(now.hash, '#seed=88&jaw=90');
+    assert.equal(await page.locator('.share').count(), 0);
+  });
+
   await step('the browser has nothing to complain about', async () => {
     assert.deepEqual(problems, []);
   });

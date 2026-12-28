@@ -192,6 +192,12 @@
   user-select: text;
   -webkit-user-select: text;
 }
+.photo {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  border-radius: var(--cut-small);
+}
 
 .about {
   width: min(800px, calc(100vw - 32px));

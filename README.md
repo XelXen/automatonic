@@ -48,8 +48,8 @@ npm run dev
 ```
 
 Then open <http://localhost:5317>. `npm run build` puts the finished game into `dist/`: plain
-files that any web server can host, without any server of its own. Your drops are kept in
-your browser and go nowhere.
+files that any web server can host and any other page can embed. Your drops are kept in your
+browser and go nowhere.
 
 | Key             |                       | Key             |                              |
 | --------------- | --------------------- | --------------- | ---------------------------- |

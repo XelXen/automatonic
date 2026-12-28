@@ -52,6 +52,11 @@ export function decode(text: string): Recipe | null {
   return recipe;
 }
 
+/** Finds the recipe in whatever somebody was sent: a link, a message, or just the recipe. */
+export function findRecipe(text: string): Recipe | null {
+  return decode(text.match(/\bseed=\d+(&\w+=\d+)*/)?.[0] ?? '');
+}
+
 export function randomSeed() {
   return 1 + Math.floor(Math.random() * MAX_SEED);
 }

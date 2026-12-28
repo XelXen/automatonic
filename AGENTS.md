@@ -236,6 +236,9 @@ Every script explains itself in its first lines. A day has 4,500 ticks and start
 - After a few seconds without input the interface steps back, and the first touch only wakes
   it. In a test, move the mouse before you click.
 - A species gets its name when it is first seen, before anybody of it has eaten.
+- The game may be a guest in somebody else's page (itch.io, claude.ai). Then the address is
+  not its own, and it may not store anything, save files or fill the screen. One player of
+  the smoke test is such a guest.
 - Worlds need time to show whether a number was right. What looks fine after ten minutes may
   be a carpet of mushrooms after thirty.
 

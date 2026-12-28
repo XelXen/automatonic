@@ -36,6 +36,10 @@ export async function photograph(page, path) {
   writeFileSync(path, Buffer.from(webp, 'base64'));
 }
 
+/**
+ * `stage` is where the game runs. That is the page itself, except for a `guest`, who plays in
+ * a frame of a page that allows next to nothing.
+ */
 export async function openGame({
   width = 1600,
   height = 1000,
@@ -43,6 +47,7 @@ export async function openGame({
   touch = false,
   query = '',
   built = false,
+  guest = false,
 } = {}) {
   const server = await serve(built);
   const { port } = server.httpServer.address();
@@ -81,13 +86,33 @@ export async function openGame({
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text());
   });
-  await page.goto(`http://localhost:${port}/${query}`);
+  const address = `http://localhost:${port}/${query}`;
+  let stage = page;
+  if (guest) {
+    await page.addInitScript(refuse);
+    await page.setContent(
+      `<iframe src="${address}" sandbox="allow-scripts allow-same-origin"
+         style="position: fixed; inset: 0; width: 100%; height: 100%; border: 0"></iframe>`,
+    );
+    stage = await (await page.$('iframe')).contentFrame();
+  } else await page.goto(address);
   /** Wait for something inside the page, but not for a page that has crashed. */
   const until = (test, timeout = 20_000) =>
-    Promise.race([page.waitForFunction(test, null, { timeout }), crash]);
+    Promise.race([stage.waitForFunction(test, null, { timeout }), crash]);
   const close = async () => {
     await browser.close();
     await server.close();
   };
-  return { page, problems, until, close };
+  return { page, stage, problems, until, close };
+}
+
+/** Runs in the page: whoever wants to store something is turned away. */
+function refuse() {
+  for (const name of ['localStorage', 'sessionStorage', 'indexedDB']) {
+    Object.defineProperty(window, name, {
+      get() {
+        throw new DOMException('Not here', 'SecurityError');
+      },
+    });
+  }
 }

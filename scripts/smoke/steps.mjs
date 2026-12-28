@@ -1,4 +1,4 @@
-// What both players of the smoke test share: steps that go on after a failure, with a
+// What the players of the smoke test share: steps that go on after a failure, with a
 // picture of what went wrong.
 import { mkdirSync } from 'node:fs';
 import { openGame } from '../browser.mjs';

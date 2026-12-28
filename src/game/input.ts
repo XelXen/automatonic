@@ -5,6 +5,7 @@ import {
   hidden,
   hovered,
   idle,
+  notify,
   panel,
   paused,
   shelf,
@@ -145,7 +146,9 @@ export function listen(game: Game) {
       f: () =>
         document.fullscreenElement
           ? document.exitFullscreen()
-          : document.documentElement.requestFullscreen(),
+          : document.documentElement
+              .requestFullscreen()
+              .catch(() => notify('Full screen is not allowed here')),
       n: () => game.newDrop(),
       '0': () => game.showAll(),
       '+': () => camera.aim(camera.goal.x, camera.goal.y, camera.goal.scale * 1.3),

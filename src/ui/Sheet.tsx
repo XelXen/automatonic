@@ -15,10 +15,13 @@ interface Props {
 /** A large sheet of paper on top of everything else. The drop goes on below it. */
 export function Sheet({ title, aside, children, ...rest }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const open = useRef(true);
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    // Something has to have the focus, and the close button is a poor welcome.
+    heading.current!.focus();
     return () => {
       // The dialog reports its end later, when the next sheet may be open already.
       open.current = false;
@@ -46,8 +49,7 @@ export function Sheet({ title, aside, children, ...rest }: Props) {
       }}
     >
       <header>
-        {/* Something has to have the focus, and the close button is a poor welcome. */}
-        <h2 tabIndex={-1} autofocus>
+        <h2 ref={heading} tabIndex={-1}>
           {title}
         </h2>
         {aside}

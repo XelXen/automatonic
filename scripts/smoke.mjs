@@ -1,5 +1,5 @@
-// Plays the finished game like people would, one with a mouse and one with a phone, and
-// complains when something does not react (about 40 seconds):
+// Plays the finished game like people would, one with a mouse, one with a phone, and one as
+// a guest in somebody else's page. Complains when something does not react (40 seconds):
 //
 //   npm run smoke
 //
@@ -7,7 +7,7 @@
 // node scripts/smoke/phone.mjs
 import { spawn } from 'node:child_process';
 
-const players = ['mouse', 'phone'].map(
+const players = ['mouse', 'phone', 'guest'].map(
   (name) =>
     new Promise((done) => {
       const script = [`scripts/smoke/${name}.mjs`];
