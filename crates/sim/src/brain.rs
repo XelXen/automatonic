@@ -290,7 +290,8 @@ mod tests {
         for _ in 0..200 {
             let brain = Brain::founder(&mut rng, 1.0);
             let calm = act(&brain, &[])[Action::Turn as usize];
-            towards += (act(&brain, &[(Sense::FoodSide, 0.8)])[Action::Turn as usize] > calm) as u32;
+            towards +=
+                (act(&brain, &[(Sense::FoodSide, 0.8)])[Action::Turn as usize] > calm) as u32;
             away += (act(&brain, &[(Sense::DangerSide, 0.8)])[Action::Turn as usize] < calm) as u32;
         }
         assert!(towards > 180, "only {towards} of 200 founders turn to food");

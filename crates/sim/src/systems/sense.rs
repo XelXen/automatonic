@@ -110,7 +110,8 @@ impl World {
                 (SCENT_DANGER, Sense::SmellDangerAhead, Sense::SmellDangerSide),
             ] {
                 let field = &self.arena.scent[scent];
-                let at = |dx: f32, dy: f32| self.arena.sample(field, x + dx * reach, y + dy * reach);
+                let at =
+                    |dx: f32, dy: f32| self.arena.sample(field, x + dx * reach, y + dy * reach);
                 let (f, b) = (at(c, s), at(-c, -s));
                 let (l, r) = (at(-s, c), at(s, -c));
                 let total = f + b + l + r + 0.02;

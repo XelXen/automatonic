@@ -1,0 +1,35 @@
+{
+  "name": "automatonic",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A zero-player game: a drop of water that paints itself with life.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node scripts/build-wasm.mjs && vite",
+    "build": "node scripts/build-wasm.mjs && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "wasm": "node scripts/build-wasm.mjs",
+    "test": "node scripts/build-wasm.mjs && vitest run",
+    "check": "biome check . && tsc --noEmit",
+    "fix": "biome check --write .",
+    "shot": "node scripts/shot.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.1",
+    "@fontsource/caprasimo": "^6.0.0",
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

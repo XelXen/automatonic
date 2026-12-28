@@ -50,8 +50,17 @@ pub const ALL: [Part; PART_COUNT] = [
     Root,
 ];
 
+/// Whether a part is painted below or above the skin of its body.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Layer {
+    Under,
+    Over,
+}
+use Layer::*;
+
 pub struct Spec {
     pub name: &'static str,
+    pub layer: Layer,
     /// Energy per second to keep a cell of radius 1 alive.
     pub upkeep: f32,
     /// How much biting a unit of area survives.
@@ -64,31 +73,32 @@ pub struct Spec {
 
 const fn spec(
     name: &'static str,
+    layer: Layer,
     upkeep: f32,
     toughness: f32,
     radius: (f32, f32),
     typical: f32,
 ) -> Spec {
-    Spec { name, upkeep, toughness, radius, typical }
+    Spec { name, layer, upkeep, toughness, radius, typical }
 }
 
 pub const SPECS: [Spec; PART_COUNT] = [
-    spec("heart", 0.040, 1.8, (0.35, 1.20), 0.55),
-    spec("leaf", 0.030, 0.8, (0.30, 1.40), 0.75),
-    spec("mouth", 0.045, 1.0, (0.28, 1.20), 0.50),
-    spec("jaw", 0.075, 1.4, (0.28, 1.40), 0.60),
-    spec("tail", 0.045, 0.9, (0.25, 1.10), 0.50),
-    spec("fin", 0.025, 0.8, (0.25, 1.00), 0.42),
-    spec("eye", 0.060, 0.8, (0.22, 0.90), 0.34),
-    spec("feeler", 0.035, 0.6, (0.20, 0.70), 0.30),
-    spec("pouch", 0.012, 0.9, (0.30, 1.40), 0.55),
-    spec("shell", 0.014, 6.0, (0.30, 1.30), 0.60),
-    spec("thorn", 0.025, 2.5, (0.22, 0.90), 0.38),
-    spec("venom", 0.050, 0.9, (0.25, 0.90), 0.40),
-    spec("lamp", 0.045, 0.6, (0.22, 0.90), 0.36),
-    spec("volt", 0.080, 0.9, (0.28, 1.00), 0.48),
-    spec("grip", 0.045, 1.0, (0.25, 0.90), 0.42),
-    spec("root", 0.018, 1.4, (0.28, 1.20), 0.52),
+    spec("heart", Over, 0.040, 1.8, (0.35, 1.20), 0.55),
+    spec("leaf", Under, 0.030, 0.8, (0.30, 1.40), 0.75),
+    spec("mouth", Over, 0.045, 1.0, (0.28, 1.20), 0.50),
+    spec("jaw", Under, 0.075, 1.4, (0.28, 1.40), 0.60),
+    spec("tail", Under, 0.045, 0.9, (0.25, 1.10), 0.50),
+    spec("fin", Under, 0.025, 0.8, (0.25, 1.00), 0.42),
+    spec("eye", Over, 0.060, 0.8, (0.22, 0.90), 0.34),
+    spec("feeler", Under, 0.035, 0.6, (0.20, 0.70), 0.30),
+    spec("pouch", Over, 0.012, 0.9, (0.30, 1.40), 0.55),
+    spec("shell", Over, 0.014, 6.0, (0.30, 1.30), 0.60),
+    spec("thorn", Under, 0.025, 2.5, (0.22, 0.90), 0.38),
+    spec("venom", Over, 0.050, 0.9, (0.25, 0.90), 0.40),
+    spec("lamp", Over, 0.045, 0.6, (0.22, 0.90), 0.36),
+    spec("volt", Over, 0.080, 0.9, (0.28, 1.00), 0.48),
+    spec("grip", Under, 0.045, 1.0, (0.25, 0.90), 0.42),
+    spec("root", Under, 0.018, 1.4, (0.28, 1.20), 0.52),
 ];
 
 /// How good a part tuned to `x` is at a job. Halves are worth less than half, so it

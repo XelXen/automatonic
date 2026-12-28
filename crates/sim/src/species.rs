@@ -78,7 +78,7 @@ pub struct Species {
 #[derive(Default)]
 pub struct Registry {
     pub slots: Vec<Species>,
-    free: Vec<u32>,
+    pub(crate) free: Vec<u32>,
     pub next_id: u32,
 }
 
@@ -160,12 +160,6 @@ impl Registry {
             self.free.push(slot);
         }
         s.count == 0
-    }
-
-    /// Rebuild the free list after loading a save.
-    pub fn restore(slots: Vec<Species>, next_id: u32) -> Registry {
-        let free = (0..slots.len() as u32).rev().filter(|i| slots[*i as usize].count == 0).collect();
-        Registry { slots, free, next_id }
     }
 }
 

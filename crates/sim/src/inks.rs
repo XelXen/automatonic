@@ -17,6 +17,8 @@ macro_rules! inks {
         /// Stable names. Recipes are stored by key, so never rename one.
         pub const INK_KEYS: &[&str] = &[$($key,)*];
         pub const INK_COUNT: usize = INK_KEYS.len();
+        /// One line for each ink, as the interface shows it.
+        pub const INK_DOCS: [&str; INK_COUNT] = [$($doc,)*];
         pub const DEFAULT_LEVELS: [f32; INK_COUNT] = [$($default,)*];
     };
 }

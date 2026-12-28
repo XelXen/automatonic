@@ -78,6 +78,16 @@ pub struct Hold {
     pub target_cell: u8,
 }
 
+/// Where a creature was when the renderer last looked.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pose {
+    pub x: f32,
+    pub y: f32,
+    pub c: f32,
+    pub s: f32,
+    pub phase: f32,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Creature {
     pub alive: bool,
@@ -98,7 +108,7 @@ pub struct Creature {
     pub y: f32,
     pub c: f32,
     pub s: f32,
-    /// Position in the swimming cycle, `[0, 1)`.
+    /// Tail beats since birth.
     pub phase: f32,
     pub swim: f32,
     pub turn: f32,
@@ -126,6 +136,7 @@ pub struct Creature {
     pub diet: [f32; DIETS],
     /// Set when a blow was fatal; the body is cleared away at the end of the tick.
     pub doomed: bool,
+    pub seen: Pose,
 }
 
 /// Cells of all creatures, `MAX_CELLS` slots each, as parallel arrays.
@@ -366,7 +377,7 @@ impl World {
             4 => self.repaint_light(),
             _ => {}
         }
-        if self.tick % TURNS == 0 {
+        if self.tick.is_multiple_of(TURNS) {
             let before = self.stored_in_water();
             self.arena.update_fields(&self.rules, DT * TURNS as f32);
             self.ledger.seepage += self.stored_in_water() - before;
@@ -379,7 +390,7 @@ impl World {
         lap("index");
         for i in 0..self.alive.len() {
             let slot = self.alive[i] as usize;
-            if (slot as u64 + self.tick) % TURNS == 0 {
+            if (slot as u64 + self.tick).is_multiple_of(TURNS) {
                 self.sense_and_think(slot);
                 self.live(slot, DT * TURNS as f32);
             }
@@ -527,6 +538,7 @@ impl World {
             None => return None,
         };
         let mass: f32 = body.radius[..body.len].iter().map(|r| r * r).sum();
+        let phase = self.rng.f32();
         self.creatures[slot] = Creature {
             alive: true,
             id: self.next_id,
@@ -538,7 +550,8 @@ impl World {
             y,
             c,
             s,
-            phase: self.rng.f32(),
+            phase,
+            seen: Pose { x, y, c, s, phase },
             cooldown: 2.0,
             ..Creature::unborn()
         };
@@ -662,6 +675,7 @@ impl Creature {
             hold: Hold::default(),
             diet: [0.0; DIETS],
             doomed: false,
+            seen: Pose::default(),
         }
     }
 }

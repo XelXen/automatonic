@@ -255,7 +255,8 @@ impl World {
         self.creature_grid.around(x, y, reach + 2.0, |other| {
             let o = &self.creatures[other as usize];
             let (dx, dy) = (o.x - x, o.y - y);
-            let near = dx * dx + dy * dy < (reach + o.form.reach * 0.5) * (reach + o.form.reach * 0.5);
+            let near =
+                dx * dx + dy * dy < (reach + o.form.reach * 0.5) * (reach + o.form.reach * 0.5);
             if o.alive && o.species != species && near && hits < hit.len() {
                 hit[hits] = other;
                 hits += 1;
@@ -454,7 +455,7 @@ impl World {
         }
         for species in &mut self.species.slots {
             // Diets fade over a couple of minutes, so a role can change.
-            if self.tick % 30 == 0 {
+            if self.tick.is_multiple_of(30) {
                 species.diet.iter_mut().for_each(|d| *d *= 0.992);
             }
         }
@@ -491,7 +492,8 @@ impl World {
             have[main_diet(s) as usize] += s.count as f32;
         }
         let unit = self.arena.area / 1000.0;
-        let flesh = have.iter().sum::<f32>() - have[Diet::Light as usize] - have[Diet::Soil as usize];
+        let flesh =
+            have.iter().sum::<f32>() - have[Diet::Light as usize] - have[Diet::Soil as usize];
         let mut weights = [0.0; FOUNDERS.len()];
         for (sort, weight) in FOUNDERS.iter().zip(&mut weights) {
             // How many of this diet make the drop feel lived in, and whether there

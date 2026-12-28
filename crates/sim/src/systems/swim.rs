@@ -45,7 +45,7 @@ impl World {
             let (swim, turn) = (want(Action::Swim).max(0.0), want(Action::Turn));
             cr.swim += (swim - cr.swim) * 0.16;
             cr.turn += (turn - cr.turn) * 0.22;
-            cr.phase = (cr.phase + dt * genomes[slot].gait * (0.3 + 1.7 * cr.swim)).fract();
+            cr.phase += dt * genomes[slot].gait * (0.3 + 1.7 * cr.swim);
 
             let cost = form.effort * cr.swim * cr.swim * dt;
             let paid = cost.min(cr.energy.max(0.0));
@@ -92,7 +92,7 @@ impl World {
             grid.around(x, y, 2.0 * reach + SLACK, |b| {
                 let o = &self.creatures[b as usize];
                 // Two plants leaning on each other can wait for their turn.
-                if calm && o.form.calm && (turn + b as u64) % TURNS != 0 {
+                if calm && o.form.calm && !(turn + b as u64).is_multiple_of(TURNS) {
                     return;
                 }
                 let smaller = o.form.reach < reach || (o.form.reach == reach && (b as usize) < a);
@@ -132,7 +132,8 @@ impl World {
             for j in 0..self.bodies[b].len {
                 let k = from_b + j;
                 if depth[j] > 0.0 && self.cells.r[k] > 0.0 && self.cells.r[i] > 0.0 {
-                    let (dx, dy) = (self.cells.x[k] - self.cells.x[i], self.cells.y[k] - self.cells.y[i]);
+                    let (dx, dy) =
+                        (self.cells.x[k] - self.cells.x[i], self.cells.y[k] - self.cells.y[i]);
                     let gap = self.cells.r[i] + self.cells.r[k] + SKIN;
                     self.contact(i, k, dx, dy, dx * dx + dy * dy, gap);
                 }
@@ -212,7 +213,7 @@ impl World {
                     self.species.slots[self.creatures[sa].species as usize].kills += 1;
                 }
                 self.suffer_for_it(sa, a, &theirs, 1.0);
-                if (self.tick + a as u64) % 9 == 0 {
+                if (self.tick + a as u64).is_multiple_of(9) {
                     let at = (self.cells.x[b], self.cells.y[b]);
                     let (ia, ib) = (self.creatures[sa].id, self.creatures[sb].id);
                     self.events.push(EventKind::Bite, at, ia, ib, gain);
@@ -231,7 +232,7 @@ impl World {
                 self.ledger.heat += (wound.energy - gain) as f64;
                 self.nourish(sa, Diet::Leaves, gain);
                 self.suffer_for_it(sa, a, &theirs, 0.6);
-                if (self.tick + a as u64) % 14 == 0 {
+                if (self.tick + a as u64).is_multiple_of(14) {
                     let at = (self.cells.x[b], self.cells.y[b]);
                     let id = self.creatures[sa].id;
                     self.events.push(EventKind::Graze, at, id, 0, gain);
@@ -292,7 +293,7 @@ impl World {
         cr.pain = 1.0;
         self.cells.hp[k] -= loss;
         let dead = self.cells.hp[k] <= 0.0;
-        let heart = k % MAX_CELLS == 0;
+        let heart = k.is_multiple_of(MAX_CELLS);
         if dead && heart {
             cr.doomed = true;
         } else if dead {
@@ -412,8 +413,10 @@ impl World {
                 self.creatures[slot].hold = Hold::default();
                 continue;
             }
-            let (dx, dy) =
-                (self.cells.x[theirs] - self.cells.x[mine], self.cells.y[theirs] - self.cells.y[mine]);
+            let (dx, dy) = (
+                self.cells.x[theirs] - self.cells.x[mine],
+                self.cells.y[theirs] - self.cells.y[mine],
+            );
             let d = (dx * dx + dy * dy).sqrt().max(1e-3);
             let rest = self.cells.r[mine] + self.cells.r[theirs] * 0.9;
             if d > rest * 4.0 {

@@ -16,7 +16,6 @@ const REACH: f32 = 0.30;
 impl World {
     /// Bring in new plankton, move everything with the water, and let meat rot.
     pub(crate) fn drift_motes(&mut self) {
-        self.spawn_plankton();
         self.sweep_motes();
 
         let turn = self.tick % TURNS;
@@ -53,8 +52,11 @@ impl World {
             self.motes.y[i] = y;
         }
         let motes = &self.motes;
-        self.mote_grid
-            .rebuild(self.arena.extent, (0..motes.len()).map(|i| (i as u32, motes.x[i], motes.y[i])));
+        self.mote_grid.rebuild(
+            self.arena.extent,
+            (0..motes.len()).map(|i| (i as u32, motes.x[i], motes.y[i])),
+        );
+        self.spawn_plankton();
     }
 
     fn spawn_plankton(&mut self) {
@@ -171,12 +173,13 @@ impl World {
         self.creatures[slot].chew = 1.0;
         if jaw {
             // Meat takes a few bites.
-            let bite = self.motes.energy[m].min(BITE * self.cells.r[k] * self.cells.r[k] * FLESH * DT);
+            let bite =
+                self.motes.energy[m].min(BITE * self.cells.r[k] * self.cells.r[k] * FLESH * DT);
             self.motes.energy[m] -= bite;
             let gain = bite * self.rules.flesh * self.creatures[slot].form.carnivore;
             self.ledger.heat += (bite - gain) as f64;
             self.nourish(slot, Diet::Carrion, gain);
-            if (self.tick + k as u64) % 12 == 0 {
+            if (self.tick + k as u64).is_multiple_of(12) {
                 self.events.push(EventKind::Scavenge, at, id, 0, gain);
             }
         } else {

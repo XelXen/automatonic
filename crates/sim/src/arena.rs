@@ -136,6 +136,34 @@ impl Arena {
         arena
     }
 
+    /// An arena that already has the given outline, for restoring a save.
+    pub fn with_outline(rules: &Rules, seed: u64, outline: Outline) -> Arena {
+        let mut arena = Arena::new(rules, seed);
+        arena.outline = outline;
+        arena.redraw_outline();
+        arena
+    }
+
+    /// Every scalar field that carries state from one tick to the next.
+    pub(crate) fn fields(&self) -> [&Vec<f32>; 8] {
+        let [food, meat, danger] = &self.scent;
+        [&self.light, &self.glow, &self.shade, &self.shade_next, &self.nutrient, food, meat, danger]
+    }
+
+    pub(crate) fn fields_mut(&mut self) -> [&mut Vec<f32>; 8] {
+        let [food, meat, danger] = &mut self.scent;
+        [
+            &mut self.light,
+            &mut self.glow,
+            &mut self.shade,
+            &mut self.shade_next,
+            &mut self.nutrient,
+            food,
+            meat,
+            danger,
+        ]
+    }
+
     /// Distance between lattice nodes.
     #[inline]
     pub fn spacing(&self) -> f32 {
@@ -145,10 +173,7 @@ impl Arena {
     #[inline]
     fn position(&self, i: usize) -> (f32, f32) {
         let h = self.spacing();
-        (
-            ((i % GRID) as f32 + 0.5) * h - self.extent,
-            ((i / GRID) as f32 + 0.5) * h - self.extent,
-        )
+        (((i % GRID) as f32 + 0.5) * h - self.extent, ((i / GRID) as f32 + 0.5) * h - self.extent)
     }
 
     /// Nearest node.
@@ -457,7 +482,7 @@ fn splat(extent: f32, x: f32, y: f32, radius: f32, mut f: impl FnMut(usize, f32)
 }
 
 /// One explicit diffusion step with closed edges.
-fn diffuse(field: &mut Vec<f32>, scratch: &mut Vec<f32>, k: f32) {
+fn diffuse(field: &mut [f32], scratch: &mut [f32], k: f32) {
     if k <= 0.0 {
         return;
     }
@@ -581,8 +606,7 @@ mod tests {
     #[test]
     fn every_outline_leaves_room_to_live() {
         for (pools, island, shore) in [(1.0, 0.0, 0.0), (0.0, 1.0, 1.0), (1.0, 1.0, 1.0)] {
-            let rules =
-                rules(&[(Ink::Pools, pools), (Ink::Island, island), (Ink::Shore, shore)]);
+            let rules = rules(&[(Ink::Pools, pools), (Ink::Island, island), (Ink::Shore, shore)]);
             let arena = Arena::new(&rules, 9);
             assert!(arena.area > 0.15 * PI * rules.radius * rules.radius);
             let (x, y) = arena.random_point(&mut Rng::new(1), 1.0);

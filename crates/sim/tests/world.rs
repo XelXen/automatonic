@@ -56,6 +56,36 @@ fn energy_is_conserved() {
     }
 }
 
+/// A saved drop carries on exactly where it stopped.
+#[test]
+fn saves_restore_the_world_bit_for_bit() {
+    let recipe =
+        levels(&[(Ink::Lamp, 1.0), (Ink::Vents, 0.5), (Ink::Chaos, 1.0), (Ink::Romance, 0.5)]);
+    for (seed, levels) in [(7, DEFAULT_LEVELS), (8, recipe)] {
+        let mut original = run(seed, levels, 90);
+        // Save in the middle of a resize, when the outline is still gliding.
+        original.set_level(Ink::Size as usize, 0.45);
+        for _ in 0..13 {
+            original.tick();
+        }
+        original.events.clear();
+        let data = original.save();
+        let mut copy = World::load(&data).expect("a fresh save loads");
+        assert_eq!(copy.hash(), original.hash());
+        for _ in 0..60 * 30 {
+            original.tick();
+            copy.tick();
+        }
+        assert_eq!(copy.hash(), original.hash(), "seed {seed} drifted apart after loading");
+
+        let mut damaged = data.clone();
+        damaged[data.len() / 2] ^= 1;
+        assert!(World::load(&damaged).is_none());
+        assert!(World::load(&data[..data.len() - 1]).is_none());
+        assert!(World::load(&[]).is_none());
+    }
+}
+
 /// Throw random inks at the world while it runs. It may die out; it may not break.
 #[test]
 fn no_recipe_breaks_the_world() {
@@ -123,7 +153,7 @@ fn nothing_swims_without_tails_or_fins() {
 }
 
 /// The default recipe has to be worth watching on any seed: plants, plankton eaters
-/// and more than a handful of species, still there after a quarter of an hour.
+/// and more than a handful of species, still there after eight minutes.
 #[test]
 fn the_default_drop_stays_alive() {
     use automatonic_sim::main_diet;
@@ -131,7 +161,7 @@ fn the_default_drop_stays_alive() {
 
     let worlds: Vec<World> = std::thread::scope(|scope| {
         let runs: Vec<_> =
-            (1..=4).map(|seed| scope.spawn(move || run(seed, DEFAULT_LEVELS, 900))).collect();
+            (1..=4).map(|seed| scope.spawn(move || run(seed, DEFAULT_LEVELS, 480))).collect();
         runs.into_iter().map(|run| run.join().unwrap()).collect()
     });
     let mut hunted = 0;

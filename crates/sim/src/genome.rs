@@ -60,8 +60,8 @@ pub struct Genome {
 
 /// Length of an encoded genome, in `f32`s.
 pub const GENOME_FLOATS: usize = HEADER + MAX_GENES * GENE_FLOATS + WEIGHTS;
-const HEADER: usize = 12;
-const GENE_FLOATS: usize = 6;
+pub const HEADER: usize = 12;
+pub const GENE_FLOATS: usize = 6;
 
 /// What evolution is currently allowed to do. Derived from the inks.
 #[derive(Clone, Copy, Debug)]
@@ -366,7 +366,7 @@ impl Genome {
     /// Copy an existing part next to itself: the raw material for specialising.
     fn double(&mut self, rng: &mut Rng) {
         let n = self.len as usize;
-        if n < 2 || n >= MAX_GENES {
+        if !(2..MAX_GENES).contains(&n) {
             return;
         }
         let mut copy = self.genes[1 + rng.below(n - 1)];

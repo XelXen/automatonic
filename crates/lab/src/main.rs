@@ -1,5 +1,7 @@
 //! Headless experiments. Run `cargo lab` for the list of commands.
 
+mod schema;
+
 use std::time::Instant;
 
 use automatonic_sim::events::EventKind;
@@ -14,6 +16,8 @@ cargo lab watch  [seed] [minutes] [ink=level ...]   one world, minute by minute
 cargo lab survey [worlds] [minutes] [ink=level ...] many worlds in parallel
 cargo lab fates  [seed] [minutes] [ink=level ...]   who dies of what
 cargo lab bench  [seconds]                          ticks per second
+cargo lab hash   [seed] [minutes]                   fingerprint of a run
+cargo lab schema                                    write src/sim/schema.ts
 ";
 
 fn main() {
@@ -29,6 +33,12 @@ fn main() {
         Some("survey") => survey(number(1, 16), number(2, 20), levels),
         Some("fates") => fates(number(1, 1), number(2, 12), levels),
         Some("bench") => bench(number(1, 5)),
+        Some("hash") => {
+            let mut world = begin(number(1, 1), levels);
+            minutes(&mut world, number(2, 1));
+            println!("{:016x}", world.hash());
+        }
+        Some("schema") => std::fs::write(schema::PATH, schema::generate()).expect("write schema"),
         _ => print!("{HELP}"),
     }
 }
@@ -242,7 +252,13 @@ fn survey(worlds: u64, total: u64, levels: Levels) {
             .collect();
         println!(
             "{:>5} {:>5.0}{diets} {:>4.1} {:>5.0} {:>5.1} {:>4.2} {:>4}",
-            r.seed, r.alive, r.settled, r.top * 100.0, r.mean.cells, r.mean.speed, r.mean.generation
+            r.seed,
+            r.alive,
+            r.settled,
+            r.top * 100.0,
+            r.mean.cells,
+            r.mean.speed,
+            r.mean.generation
         );
     }
     let mean = |f: &dyn Fn(&Report) -> f32| reports.iter().map(f).sum::<f32>() / n;
@@ -302,7 +318,9 @@ fn fates(seed: u64, total: u64, levels: Levels) {
         }
         world.events.clear();
     }
-    println!("diet      alive births starved killed  aged | mass energy upkeep taste armour  leaf speed");
+    println!(
+        "diet      alive births starved killed  aged | mass energy upkeep taste armour  leaf speed"
+    );
     for d in 0..DIETS {
         let members: Vec<usize> = (0..world.creatures.len())
             .filter(|&i| world.creatures[i].alive)

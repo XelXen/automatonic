@@ -13,6 +13,8 @@ pub mod grid;
 pub mod inks;
 pub mod math;
 pub mod parts;
+pub mod publish;
+pub mod save;
 pub mod species;
 mod systems;
 pub mod tuning;
