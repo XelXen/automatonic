@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'preact/hooks';
-import { COOKBOOK, type Dish, surprise } from '../game/cookbook';
+import { COOKBOOK, type Dish, pictureOf, surprise } from '../game/cookbook';
 import type { DropCard } from '../game/drops';
 import { inksOf } from '../game/recipe';
 import { left, levels, panel, recipeName } from '../game/state';
@@ -8,8 +8,6 @@ import { useGame } from './context';
 import { Icon } from './icons';
 import { INK_FACES, wordFor } from './inks';
 import { Sheet } from './Sheet';
-
-const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
 
 /** Worlds to begin with. */
 export function Recipes() {
@@ -41,13 +39,7 @@ export function Recipes() {
               aria-current={recipeName.value === dish.name}
               onClick={() => begin(dish)}
             >
-              <img
-                src={`recipes/${slug(dish.name)}.webp`}
-                alt=""
-                loading="lazy"
-                width="320"
-                height="200"
-              />
+              <img src={pictureOf(dish.name)} alt="" loading="lazy" width="320" height="200" />
               <b>{dish.name}</b>
               <span>{dish.line}</span>
             </button>

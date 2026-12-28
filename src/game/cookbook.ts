@@ -1,4 +1,5 @@
 /** Recipes to start from. Every one of them was tried out in the lab; see `docs/BALANCE.md`. */
+import type { InkKey } from '../sim/schema';
 import { INK_KEYS, type Recipe, randomSeed } from './recipe';
 
 export interface Dish extends Recipe {
@@ -129,6 +130,28 @@ export const COOKBOOK: readonly Dish[] = [
   },
 ];
 
+/** Where the picture of a dish is. `npm run thumbs` paints it. */
+export const pictureOf = (name: string) =>
+  `recipes/${name.toLowerCase().replaceAll(' ', '-')}.webp`;
+
+/** Somebody has to make a living somehow, and not everybody at once. */
+export const BEARABLE: Partial<Record<InkKey, [least: number, most: number]>> = {
+  size: [0.2, 0.65],
+  island: [0, 0.7],
+  sun: [0.45, 1],
+  sunSize: [0.28, 0.62],
+  winter: [0, 0.75],
+  warmth: [0.15, 0.8],
+  plankton: [0.45, 1],
+  richness: [0.35, 1],
+  leaf: [0.3, 1],
+  mouth: [0.3, 1],
+  complexity: [0.35, 1],
+  lifespan: [0.15, 1],
+  strangers: [0.25, 1],
+  plague: [0, 0.8],
+};
+
 /** Something nobody has ever seen, with a fair chance that something survives in it. */
 export function surprise(random = Math.random): Recipe {
   const inks: Recipe['inks'] = {};
@@ -139,18 +162,9 @@ export function surprise(random = Math.random): Recipe {
     const level = random() < 0.5 ? random() ** 2 * 0.5 : 1 - random() ** 2 * 0.5;
     inks[key] = Math.round(level * 100) / 100;
   }
-  // Somebody has to make a living somehow.
-  const least = (key: keyof typeof inks, level: number) => {
-    const chosen = inks[key];
-    if (chosen !== undefined) inks[key] = Math.max(chosen, level);
-  };
-  least('sun', 0.35);
-  least('plankton', 0.35);
-  least('richness', 0.3);
-  least('leaf', 0.3);
-  least('mouth', 0.3);
-  least('sunSize', 0.25);
-  least('complexity', 0.35);
-  least('strangers', 0.2);
+  for (const [key, [least, most]] of Object.entries(BEARABLE) as [InkKey, [number, number]][]) {
+    const level = inks[key];
+    if (level !== undefined) inks[key] = Math.min(most, Math.max(least, level));
+  }
   return { seed: randomSeed(), inks };
 }

@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { openGame } from './browser.mjs';
 
-const FOLDER = 'public/recipes';
+const FOLDER = 'public';
 /** Painted at this size, and saved at half of it. */
 const [WIDTH, HEIGHT] = [960, 600];
 const HANDS = 5;
@@ -32,7 +32,7 @@ const SHOTS = {
 
 const wanted = process.argv.slice(2);
 const names = Object.keys(SHOTS).filter((name) => wanted.length === 0 || wanted.includes(name));
-mkdirSync(FOLDER, { recursive: true });
+mkdirSync(`${FOLDER}/recipes`, { recursive: true });
 
 async function paint() {
   if (names.length === 0) return;
@@ -40,10 +40,9 @@ async function paint() {
   try {
     await until(() => window.automatonic?.snapshot);
     for (let name = names.shift(); name; name = names.shift()) {
-      const picture = await page.evaluate(portray, { name, ...SHOTS[name] });
-      const file = `${FOLDER}/${name.toLowerCase().replaceAll(' ', '-')}.webp`;
+      const { file, picture } = await page.evaluate(portray, { name, ...SHOTS[name] });
       const bytes = Buffer.from(picture, 'base64');
-      writeFileSync(file, bytes);
+      writeFileSync(`${FOLDER}/${file}`, bytes);
       console.log(file, `${(bytes.length / 1024).toFixed(0)} kB`);
     }
     if (problems.length) console.log(problems.join('\n'));
@@ -57,7 +56,7 @@ async function portray({ name, at, zoom }) {
   const game = window.automatonic;
   // From here on, nothing is drawn unless we ask for it.
   game.loop = () => {};
-  const { COOKBOOK } = await import('/src/game/cookbook.ts');
+  const { COOKBOOK, pictureOf } = await import('/src/game/cookbook.ts');
   const { levelsOf } = await import('/src/game/recipe.ts');
   const { Snapshot, pack, CREATURE, HEADER } = await import('/src/sim/snapshot.ts');
   const { CREATURE_FLOATS } = await import('/src/sim/schema.ts');
@@ -122,7 +121,7 @@ async function portray({ name, at, zoom }) {
   const blob = await small.convertToBlob({ type: 'image/webp', quality: 0.84 });
   let text = '';
   for (const byte of new Uint8Array(await blob.arrayBuffer())) text += String.fromCharCode(byte);
-  return btoa(text);
+  return { file: pictureOf(name), picture: btoa(text) };
 }
 
 await Promise.all(Array.from({ length: Math.min(HANDS, names.length) }, paint));

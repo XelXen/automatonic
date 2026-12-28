@@ -3,7 +3,8 @@
 //   npm run taste -- 3 14 only="Long Night,Teeth"
 //
 // means three worlds of fourteen simulated minutes. Shows who makes a living there, and
-// which parts became more or less common than in the first recipe.
+// which parts became more or less common than in the first recipe. With surprises=30 it
+// tries what "Surprise me" would come up with instead.
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'vite';
 
@@ -13,13 +14,19 @@ const options = Object.fromEntries(
 const [worlds = '3', minutes = '14'] = process.argv.slice(2).filter((word) => !word.includes('='));
 const only = options.only?.split(',');
 
-const vite = await createServer({ server: { middlewareMode: true }, logLevel: 'error' });
-const { COOKBOOK } = await vite.ssrLoadModule('/src/game/cookbook.ts');
+const vite = await createServer({ server: { middlewareMode: true, ws: false }, logLevel: 'error' });
+const { COOKBOOK, surprise } = await vite.ssrLoadModule('/src/game/cookbook.ts');
+const { encode } = await vite.ssrLoadModule('/src/game/recipe.ts');
 await vite.close();
 
-const lines = COOKBOOK.filter(
-  (dish, i) => !dish.empty && (!only || i === 0 || only.includes(dish.name)),
-)
+const surprises = Array.from({ length: Number(options.surprises ?? 0) }, (_, i) => {
+  const recipe = surprise();
+  console.log(`${i + 1}: #${encode(recipe)}`);
+  return { name: `Surprise ${i + 1}`, ...recipe };
+});
+const cooked = COOKBOOK.filter((dish) => !dish.empty && (!only || only.includes(dish.name)));
+const dishes = [COOKBOOK[0], ...(options.surprises ? surprises : cooked)];
+const lines = [...new Set(dishes)]
   .map(({ seed, name, inks }) => {
     const levels = Object.entries(inks).map(([key, level]) => `${key}=${level}`);
     return `${seed} ${name}: ${levels.join(' ')}`;
