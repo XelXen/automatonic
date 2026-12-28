@@ -8,7 +8,9 @@ float fill(float d) { return saturate(0.5 - d / (2.0 * gBlur)); }
 
 // Rings on the water, one after the other, wobbling a little.
 vec4 ripple(float t, vec3 tint) {
-  float l = length(vAt) + 0.02 * sin(atan(vAt.y, vAt.x) * 5.0 + vLook.z * 20.0);
+  float turn = atan(vAt.y, vAt.x);
+  float wobble = 0.012 * sin(turn * 3.0 + vLook.z * 20.0) + 0.009 * sin(turn * 7.0 - vLook.z * 31.0);
+  float l = length(vAt) * (1.0 + wobble);
   float out_ = 1.0 - sq(1.0 - t);
   float thick = 0.030 + 0.045 * (1.0 - t);
   float a = 0.0;

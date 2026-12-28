@@ -255,12 +255,14 @@ vec4 eye(vec2 at, Paint skin, Paint iris) {
   float blink = smoothstep(0.045, 0.0, abs(fract(beat) - 0.1 - 0.8 * when));
   float droop = mix(1.35, 0.25, smoothstep(0.22, 0.04, vState.x));
   float lid = mix(droop, -1.4, max(blink, vMood.y * 0.6));
-  float covered = fill(lid - at.y);
+  float covered = lid - at.y;
   if (int(vPlace.y) % 2 == 1) {
-    vec2 brow = normalize(vec2(0.86, -vMore.y * 0.52));
-    covered = max(covered, fill(0.44 - dot(inBody, brow)));
+    vec2 brow = normalize(vec2(0.80, -vMore.y * 0.60));
+    covered = min(covered, 0.60 - dot(inBody, brow));
   }
-  over(c, skin.base, covered * fill(l - 1.20 + gInk * 1.9));
+  float opening = fill(l - 1.20 + gInk * 1.9);
+  over(c, skin.base, fill(covered) * opening);
+  over(c, skin.ink, stroke(covered, gInk * 0.8) * opening);
   over(c, skin.ink, stroke(l - 1.20 + gInk, gInk));
   return c;
 }
@@ -357,14 +359,16 @@ vec4 jaw(vec2 q, Paint a, Paint b) {
 }
 
 vec4 feeler(vec2 q, Paint a, Paint b) {
-  float s = saturate((q.x + 0.8) / 5.0);
+  // The keener the nose, the longer the stalk it sits on.
+  float end = mix(2.2, 4.1, vExtra.z);
+  float s = saturate((q.x + 0.8) / (end + 0.9));
   float bend = sin(uTime * 2.2 + vLook.w * 30.0 + vMore.y * 0.8 - s * 2.0) * 0.55 + vMore.y * 0.5;
   q.y -= bend * s * s * 2.0;
   vec4 c = vec4(0.0);
-  float stalk = max(abs(q.y) - mix(0.34, 0.13, s), abs(q.x - 1.6) - 2.4);
+  float stalk = max(abs(q.y) - mix(0.34, 0.13, s), max(-0.8 - q.x, q.x - end + 0.1));
   over(c, a.ink, fill(stalk - gInk));
   over(c, a.base, fill(stalk));
-  float tip = length(q - vec2(4.1, 0.0)) - 0.62;
+  float tip = length(q - vec2(end, 0.0)) - 0.62;
   over(c, a.ink, fill(tip - gInk));
   over(c, mix(b.base, b.light, smoothstep(0.0, 0.5, 0.1 - tip + q.y * 0.2)), fill(tip));
   return c;
