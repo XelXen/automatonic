@@ -76,8 +76,10 @@ nowhere.
 ## What is inside
 
 - A simulation core in Rust without any dependencies. Bodies grow from genes, and are
-  steered by small brains that see, smell and remember. Energy is booked, never invented.
-  The same recipe gives the same history on every machine.
+  steered by small neural networks that see, smell and remember. Nobody trains them: they are
+  inherited with small mistakes, and whoever copes has children. Even where everybody is born
+  clueless, that doubles their children within forty minutes. Energy is booked, never
+  invented. The same recipe gives the same history on every machine.
 - The core runs as WebAssembly beside the page. An ordinary drop with 600 creatures takes
   it less than a millisecond per step, and there are thirty steps in a second. That leaves
   enough for time-lapse at about thirty times the speed.

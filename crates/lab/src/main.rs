@@ -1,5 +1,6 @@
 //! Headless experiments. Run `cargo lab` for the list of commands.
 
+mod brains;
 mod census;
 mod schema;
 mod survey;
@@ -12,6 +13,7 @@ use automatonic_sim::events::EventKind;
 use automatonic_sim::inks::{DEFAULT_LEVELS, INK_KEYS, Levels};
 use automatonic_sim::parts::{PART_COUNT, SPECS};
 use automatonic_sim::species::{DIET_NAMES, DIETS};
+use brains::brains;
 use census::{Census, census};
 use survey::{survey, taste};
 use trial::trial;
@@ -23,6 +25,7 @@ cargo lab taste  [worlds] [minutes]                 recipes from stdin, see `npm
 cargo lab fates  [seed] [minutes] [ink=level ...]   who dies of what
 cargo lab trial  [worlds] [minutes] [founder ...] [after=minutes]
                                                     release founders into settled worlds
+cargo lab brains [worlds] [minutes] [ink=level ...] what evolved brains are worth
 cargo lab bench  [seconds]                          ticks per second
 cargo lab hash   [seed] [minutes]                   fingerprint of a run
 cargo lab schema                                    write src/sim/schema.ts
@@ -48,6 +51,7 @@ fn main() {
             let names = plain.get(3..).unwrap_or(&[]);
             trial(number(1, 4), number(2, 4), after, names, levels)
         }
+        Some("brains") => brains(number(1, 24), number(2, 40), levels),
         Some("bench") => bench(number(1, 5)),
         Some("hash") => {
             let mut world = begin(number(1, 1), levels);

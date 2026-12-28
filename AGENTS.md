@@ -314,3 +314,6 @@ It is complete and playable. What has not been done:
 - Creatures from the sketchbook stay in their jar. A link like those for recipes would let
   people send them to each other.
 - Saves of an older version cannot be converted ([0012](docs/adr/0012-recipes-and-drops.md)).
+- Brains evolve, but not far. After forty minutes they are a little better than the instincts,
+  and after a hundred no better than that ([docs/BALANCE.md](docs/BALANCE.md)). Whoever changes
+  that makes a better game.

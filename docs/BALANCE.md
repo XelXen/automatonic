@@ -29,6 +29,7 @@ cargo lab trial 8 4        # can every founder settle in worlds that are already
 npm run taste -- 3 11      # what the recipes do to all this
 cargo lab watch 6 30       # one world, when an average looks strange
 cargo lab fates 6 12       # who dies of what
+cargo lab brains 48 40     # are evolved brains worth anything?
 ```
 
 Every command takes inks: `cargo lab survey 16 11 jaw=1 night=0.8`. One world proves
@@ -97,6 +98,26 @@ that 54 more of every hundred bodies have a lamp.
 A recipe earns its place when it changes who is there, not only how many. Two of them also
 change on the way, which averages hide: in the Last Light the sun goes out for good, and in
 a Deep Winter it comes back every spring.
+
+### What brains are worth
+
+`cargo lab brains 48 40` lets 48 worlds evolve for forty minutes. Then everybody draws a lot: a
+third keep their brains, a third get the one that their first ancestor arrived with, and a
+third get noise. Bodies, water and neighbours stay the same. This is how many children
+swimmers have in the next five minutes with their own brains, compared to the others:
+
+| Worlds                              | Generation | Than with their ancestor's | Than with noise |
+| ----------------------------------- | ---------- | -------------------------- | --------------- |
+| the usual, after 10 minutes         | 10         | 1.05 times (0.94 to 1.18)  | 7.3 times       |
+| the usual, after 40 minutes         | 31         | 1.24 times (1.09 to 1.41)  | 5.6 times       |
+| the usual, after 100 minutes        | 52         | 1.12 times (0.98 to 1.29)  | 3.7 times       |
+| all born clueless, after 40 minutes | 27         | 1.62 times (1.30 to 1.98)  | 2.4 times       |
+
+In brackets: where the number would lie nineteen times out of twenty if the worlds were others.
+
+Swimmers live by their brains, and plants hardly notice what they have. Evolution improves a
+little on the instincts within forty minutes, but does not get any further in a hundred. Where
+everybody is born clueless, it finds something that works by itself.
 
 ## What keeps whom in check
 
@@ -172,6 +193,9 @@ Numbers can be looked up. These could not.
 
 **About luck**
 
+- Count the children of somebody, not all who descend from them. In the first world we looked
+  at, creatures with evolved brains outgrew the others three to one. Over 24 worlds nothing was
+  left of it.
 - Random recipes need limits (`BEARABLE` in `cookbook.ts`). Islands and pools can leave too
   little water, a wide sun lets plants carpet everything, and a hard winter in a hot drop
   kills everybody. With the limits, 64 of 64 surprises were alive after eight minutes, with
