@@ -217,3 +217,35 @@ export function withMoved(genome: Genome, i: number, spot: Spot): Genome | null 
   const next = withGene(genome, i, spot);
   return cellCount(next) > MAX_CELLS ? null : next;
 }
+
+/** Where a gene ends up in the list when `withMoved` puts it on another parent. */
+export function movedIndex(genome: Genome, i: number, spot: Spot): number {
+  return spot.parent > i ? genome[0]! - branch(genome, i).size : i;
+}
+
+/**
+ * A good place for a part that was not put anywhere in particular: roughly in the
+ * preferred direction as seen from the heart, where there is still room.
+ */
+export function freeSpot(body: readonly Cell[], part: PartName, preferred: number): Spot {
+  const heart = body[0]!;
+  const r = specOf(part).typical;
+  let best = { cost: Number.POSITIVE_INFINITY, x: heart.x + 9, y: heart.y };
+  for (const cell of body) {
+    // The right side is a mirror image of the left.
+    if (cell.y < -0.01) continue;
+    for (let k = 0; k <= 12; k++) {
+      const a = (k / 12) * Math.PI;
+      const [x, y] = [cell.x + Math.cos(a) * (cell.r + r), cell.y + Math.sin(a) * (cell.r + r)];
+      let crowd = 0;
+      for (const other of body) {
+        if (other === cell) continue;
+        crowd += Math.max(0, other.r + r - Math.hypot(other.x - x, other.y - y));
+      }
+      const bearing = Math.abs(wrap(Math.atan2(y - heart.y, x - heart.x) - preferred));
+      const cost = crowd * 2.5 + bearing * 0.6 + (cell === heart ? 0 : 0.4);
+      if (cost < best.cost) best = { cost, x, y };
+    }
+  }
+  return spotNear(body, best.x, best.y)!.spot;
+}

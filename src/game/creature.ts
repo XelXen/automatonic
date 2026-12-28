@@ -161,3 +161,39 @@ export function instincts(genome: Float32Array): string[] {
   habits.sort((a, b) => b[0] - a[0]);
   return habits.slice(0, 3).map(([, words]) => words);
 }
+
+/** What a friend would say about a drawing: what it will live on, and what is missing. */
+export function prospects(genome: Float32Array): { food: string; advice: string } {
+  const parts = partsOf(genome);
+  const mouths: number[] = [];
+  for (let i = 0; i < genome[0]!; i++) {
+    const at = GENOME_HEADER + i * GENE_FLOATS;
+    if (PARTS[genome[at]!]!.name === 'mouth') mouths.push(genome[at + 5]!);
+  }
+  const food = [
+    parts.has('leaf') && 'light',
+    mouths.some((tune) => tune < 0.5) && 'plankton',
+    mouths.some((tune) => tune >= 0.5) && 'leaves',
+    parts.has('jaw') && 'other creatures',
+    parts.has('grip') && 'what others have eaten',
+    parts.has('root') && 'mud',
+  ].filter((f) => f !== false);
+
+  const moves = parts.has('tail');
+  const hunts = parts.has('jaw') || parts.has('grip') || parts.has('mouth');
+  const senses = parts.has('eye') || parts.has('feeler');
+  const advice = (() => {
+    if (food.length === 0) return 'It has no way to eat. How about a leaf, or a mouth?';
+    if (hunts && !moves && !parts.has('leaf')) return 'A tail would take it to its dinner.';
+    if (moves && !senses) return 'It can swim, but it cannot see where. Eyes would help.';
+    if (parts.has('jaw') && parts.has('leaf')) return 'A plant that bites. Why not?';
+    if (parts.has('lamp') && parts.has('mouth')) return 'Plankton likes lamps. Clever.';
+    if (genome[0]! > 9) return 'Big bodies are hungry bodies.';
+    return 'This could work.';
+  })();
+  return { food: food.length > 0 ? `Will live on ${join(food)}.` : '', advice };
+}
+
+function join(words: string[]) {
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+}

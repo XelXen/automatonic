@@ -24,12 +24,22 @@ export class SpeciesBook {
   readonly all = new Map<number, Species>();
   /** The living, most common first. */
   living: Species[] = [];
+  /** Names that the player came up with. */
+  private given = new Map<number, string>();
   private seed = 0;
 
   clear(seed: number) {
     this.seed = seed;
     this.all.clear();
+    this.given.clear();
     this.living = [];
+  }
+
+  /** Name a species, even if we have not met it yet. */
+  christen(id: number, name: string) {
+    this.given.set(id, name);
+    const species = this.all.get(id);
+    if (species) Object.assign(species, { name, noun: familyName(name) });
   }
 
   /** Take in a fresh table from the core. Returns the species that are new to us. */
@@ -83,7 +93,10 @@ export class SpeciesBook {
     };
     const from = this.all.get(parent);
     const relative = from ? { looks: from, noun: from.noun } : null;
-    const { name, noun } = nameSpecies(mix(this.seed, id), looks, relative, taken);
+    const given = this.given.get(id);
+    const { name, noun } = given
+      ? { name: given, noun: familyName(given) }
+      : nameSpecies(mix(this.seed, id), looks, relative, taken);
     taken.add(name);
     const species: Species = {
       ...looks,
@@ -116,4 +129,9 @@ export class SpeciesBook {
   hueOf(id: number) {
     return this.all.get(id)?.hue ?? 0.6;
   }
+}
+
+/** What children inherit of a name: the last word of it. */
+function familyName(name: string) {
+  return name.trim().split(/\s+/).at(-1)!;
 }
