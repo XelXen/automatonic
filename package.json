@@ -17,6 +17,7 @@
     "fix": "biome check --write .",
     "shot": "node scripts/shot.mjs",
     "sheet": "node scripts/sheet.mjs",
+    "ui": "node scripts/ui.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {

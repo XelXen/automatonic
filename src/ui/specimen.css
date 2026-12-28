@@ -1,0 +1,168 @@
+/* The card of a single creature. */
+
+.specimen {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  width: 292px;
+  box-sizing: border-box;
+  max-height: calc(100vh - 150px);
+  padding: 0 20px 16px;
+  transform: translateY(-50%);
+  animation: pin 0.45s var(--spring);
+  overflow: visible;
+}
+@keyframes pin {
+  from {
+    opacity: 0;
+    transform: translate(40px, -50%) rotate(4deg);
+  }
+}
+.specimen > .icon-button {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+}
+.specimen .sitter {
+  display: grid;
+  place-items: center;
+  height: 158px;
+  margin: 0 -20px 4px;
+  border-radius: 24px 29px 0 0 / 29px 22px 0 0;
+  background:
+    radial-gradient(
+      ellipse 46% 40% at 50% 60%,
+      color-mix(in srgb, var(--light) 65%, transparent),
+      transparent
+    ),
+    #dff0ea;
+}
+.specimen .sitter .portrait {
+  margin: -20px 0 -16px;
+  animation: sway 5s ease-in-out infinite alternate;
+}
+@keyframes sway {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg) translateY(4px);
+  }
+}
+.specimen h2 {
+  margin-top: 12px;
+  font-size: 25px;
+}
+.specimen .trade {
+  color: var(--ink-soft);
+  font-weight: 550;
+}
+.specimen .mood {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 4px 15px 13px 16px;
+  background: color-mix(in srgb, var(--light) 45%, transparent);
+  font-weight: 600;
+}
+.bars {
+  display: grid;
+  gap: 6px;
+  margin-top: 11px;
+}
+.bars > div {
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  align-items: center;
+  font-size: 13px;
+}
+.bars dd {
+  height: 10px;
+  border-radius: 6px 5px 7px 5px;
+  background: var(--tint);
+  overflow: hidden;
+}
+.bars dd span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--base);
+  transform-origin: 0 50%;
+  transition: transform 0.3s linear;
+}
+.specimen .deeds,
+.specimen .habits {
+  margin-top: 9px;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+.specimen .habits b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.brain {
+  margin-top: 10px;
+  padding: 8px 0 4px;
+  border-top: 1.5px solid var(--line);
+}
+.brain canvas {
+  width: 100%;
+  display: block;
+}
+.brain figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.specimen footer {
+  display: flex;
+  gap: 5px;
+  margin-top: 8px;
+}
+.specimen footer .text-button {
+  flex: 1;
+  padding: 7px 6px;
+  font-size: 13.5px;
+}
+.specimen[data-gone="true"] {
+  filter: saturate(0.35);
+}
+
+@media (max-height: 760px) {
+  .brain {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  .specimen {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 176px;
+    width: auto;
+    padding: 12px 16px 14px 132px;
+    transform: none;
+  }
+  .specimen .sitter {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 116px;
+    height: auto;
+    margin: 0;
+    border-radius: 24px 0 0 31px;
+  }
+  .specimen .sitter .portrait {
+    width: 108px;
+    height: 108px;
+    margin: 0;
+  }
+  .specimen h2 {
+    margin: 0;
+    font-size: 21px;
+  }
+  .specimen :is(.brain, .habits, .deeds) {
+    display: none;
+  }
+}

@@ -24,6 +24,7 @@ const settings = {
   skip: Number(take('skip', '3000')),
   style: take('style', 'painted'),
   run: Number(take('run', '20')),
+  ui: take('ui', '0') === '1',
   inks: Object.fromEntries(Object.entries(options).map(([k, v]) => [k, Number(v) / 100])),
 };
 
@@ -31,16 +32,18 @@ const { page, problems, until, close } = await openGame({ width, height, ratio }
 try {
   await until(() => window.automatonic?.snapshot);
   const info = await page.evaluate(async (settings) => {
-    const { INKS, PARTS } = await import('/src/sim/schema.ts');
+    const { PARTS } = await import('/src/sim/schema.ts');
+    const state = await import('/src/game/state.ts');
     const game = window.automatonic;
-    const levels = Float32Array.from(INKS, (ink) => settings.inks[ink.key] ?? ink.level);
-    game.painter.style = settings.style;
-    game.create(settings.seed, levels);
+    state.style.value = settings.style;
+    state.tour.value = false;
+    state.hidden.value = !settings.ui;
+    game.create({ seed: settings.seed, inks: settings.inks });
     // Skip most of the way in one go, then play the rest, so that stains, effects
     // and nights have the time to build up.
     game.sim.send({ type: 'skip', ticks: settings.skip });
     const want = settings.skip + settings.run * 16;
-    game.sim.setSpeed(16);
+    state.speed.value = 16;
     await new Promise((done) => {
       const check = () => {
         const tick = game.snapshot?.headerBits[0] ?? 0;
@@ -49,9 +52,10 @@ try {
       };
       check();
     });
-    game.sim.setSpeed(1);
+    state.speed.value = 1;
     await new Promise((done) => setTimeout(done, 900));
-    game.sim.setSpeed(0);
+    state.paused.value = true;
+    game.intro = 1;
     const s = game.snapshot;
     window.look = (view) => {
       const [zoom, where = '0x0'] = view.split('@');

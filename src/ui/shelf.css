@@ -1,0 +1,338 @@
+/* The shelf at the bottom, and the tray of test tubes that a jar opens. */
+
+.shelf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+.board {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 7px 18px 7px 12px;
+}
+.time,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.board .icon-button svg {
+  width: 21px;
+  height: 21px;
+}
+
+.dial {
+  width: 50px;
+  height: 50px;
+  margin-right: 7px;
+}
+.dial .sky {
+  fill: color-mix(in oklab, #a9dbe6, #2c2f6e var(--night));
+}
+.dial .sea {
+  fill: color-mix(in oklab, #4fa9c4, #1d2358 var(--night));
+}
+.dial .sun {
+  fill: #f7b93e;
+}
+.dial .rim {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.jars {
+  display: flex;
+  gap: 4px;
+  margin-top: -27px;
+}
+.jar {
+  position: relative;
+  width: 72px;
+  font-size: 14px;
+  font-weight: 650;
+  transition: transform 0.35s var(--spring);
+}
+.jar span {
+  display: block;
+  margin-top: 1px;
+}
+.bottle {
+  width: 64px;
+  margin: 0 auto;
+  overflow: visible;
+  transition: transform 0.35s var(--spring);
+  transform-origin: 50% 100%;
+}
+.jar:hover .bottle {
+  transform: rotate(-3.5deg) scale(1.05);
+}
+.jar[aria-expanded="true"] .bottle {
+  transform: translateY(-7px) scale(1.07);
+}
+.jar[aria-expanded="true"] span {
+  text-decoration: underline 2.5px var(--base);
+  text-underline-offset: 4px;
+}
+.jar .changes {
+  position: absolute;
+  right: 8px;
+  top: 13px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--red);
+  border: 2px solid var(--card);
+}
+
+.wash {
+  fill: var(--base);
+  fill-opacity: 0.75;
+}
+
+/* Glass and liquid, for bottles and test tubes alike. */
+.glass {
+  fill: rgb(255 253 247 / 0.86);
+}
+.outline {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.shine {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0.65;
+}
+.wave {
+  animation: drift 5s linear infinite;
+}
+.wave.back {
+  fill: var(--light);
+  animation-duration: 7.3s;
+  animation-direction: reverse;
+}
+.wave.front {
+  fill: var(--base);
+}
+.dregs {
+  fill: var(--deep);
+  opacity: 0.3;
+}
+@keyframes drift {
+  to {
+    transform: translateX(var(--period, 32px));
+  }
+}
+.bottle .cork {
+  fill: #cf9f6b;
+  stroke: var(--ink);
+  stroke-width: 2.3;
+}
+.bottle .emblem rect {
+  fill: #fffaef;
+  stroke: var(--ink);
+  stroke-width: 1.7;
+}
+
+.tool {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: 54px;
+  padding: 7px 0 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: var(--cut-small);
+  transition:
+    background 0.15s,
+    transform 0.25s var(--spring);
+}
+.tool:hover {
+  background: var(--tint);
+}
+.tool:active {
+  transform: scale(0.92);
+}
+.tool[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--card);
+}
+
+.tray {
+  max-width: min(1130px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 16px 22px 14px;
+  transform-origin: 50% 110%;
+  animation: rise 0.38s var(--spring);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.95);
+  }
+}
+.tray header {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  min-height: 34px;
+}
+.tray h2 {
+  font-size: 25px;
+}
+.tray header p {
+  flex: 1;
+  color: var(--ink-soft);
+}
+.tray header b {
+  color: var(--ink);
+  font-weight: 650;
+}
+.vials {
+  display: flex;
+  justify-content: center;
+  gap: 4px 2px;
+  margin-top: 6px;
+}
+
+.vial {
+  display: grid;
+  justify-items: center;
+  width: 68px;
+  padding: 5px 0 4px;
+  cursor: ns-resize;
+  touch-action: none;
+  border-radius: var(--cut-small);
+  transition: background 0.15s;
+}
+.vial:hover {
+  background: var(--tint);
+}
+.vial .picture {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  transition: opacity 0.3s;
+}
+.vial .tube {
+  width: 48px;
+  overflow: visible;
+}
+.vial .liquid {
+  transform: translateY(var(--y));
+  transition: transform 0.45s var(--spring);
+}
+.vial .wave {
+  --period: 33px;
+}
+.vial .mark {
+  fill: var(--ink);
+  opacity: 0.28;
+}
+.vial .name {
+  margin-top: 4px;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.vial .word {
+  overflow: hidden;
+  max-width: 74px;
+  height: 17px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vial[data-changed="true"] .word {
+  color: var(--red);
+  font-weight: 650;
+}
+.vial[data-empty="true"] .picture {
+  opacity: 0.3;
+}
+
+@media (max-width: 1180px) {
+  .board {
+    gap: 12px;
+  }
+  .vials {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 68px));
+  }
+}
+@media (max-width: 820px) {
+  .shelf {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    gap: 20px;
+  }
+  .board {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 10px;
+    box-sizing: border-box;
+    width: 100%;
+  }
+  .jars {
+    order: -1;
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .jar {
+    width: 62px;
+  }
+  .dial {
+    display: none;
+  }
+  .board .icon-button {
+    width: 32px;
+    height: 36px;
+  }
+  .tool {
+    width: 42px;
+    font-size: 11px;
+  }
+  .tray {
+    padding: 12px 8px;
+    max-height: 62vh;
+    overflow-y: auto;
+  }
+  .tray header {
+    flex-wrap: wrap;
+    padding: 0 8px;
+  }
+  .tray header p {
+    order: 3;
+    flex-basis: 100%;
+    font-size: 13.5px;
+    min-height: 2.8em;
+  }
+  .vial {
+    width: auto;
+  }
+  .vial .tube {
+    width: 38px;
+  }
+  .vial .name {
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .vial .word {
+    max-width: 100%;
+    font-size: 10.5px;
+  }
+}

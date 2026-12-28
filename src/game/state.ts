@@ -11,16 +11,20 @@ import { USUAL } from './recipe';
 import type { Species } from './species';
 
 export type Tool = 'look' | 'feed' | 'stir' | 'strike' | 'release';
-export type Panel = 'recipes' | 'river' | 'chronicle' | 'jars' | 'share' | 'about';
+export type Panel = 'recipes' | 'story' | 'share' | 'about';
 
 // The world
 export const seed = signal(1);
 export const levels = signal<Float32Array>(USUAL.slice());
 export const recipeName = signal('');
+/** The drop began without any founders. */
+export const empty = signal(false);
 export const clock = signal({ time: 0, day: 0, year: 0, cold: 0, night: 0 });
 export const population = signal(0);
 export const living = signal<Species[]>([]);
 export const chronicle = signal<Entry[]>([]);
+/** The last entry of the chronicle that is old news. */
+export const heard = signal(0);
 
 // Time
 export const speed = signal(1);
@@ -49,11 +53,23 @@ export const panel = signal<Panel | null>(null);
 export const shelf = signal<string | null>(null);
 export const style = signal<Style>('painted');
 export const sound = signal(false);
+/** The window is so narrow that things have to stand below each other. */
+export const narrow = signal(false);
+const slim = matchMedia('(max-width: 820px)');
+slim.addEventListener('change', () => {
+  narrow.value = slim.matches;
+});
+narrow.value = slim.matches;
+
+/** The drop is so close that it reaches under the interface. */
+export const near = signal(false);
 /** Nobody has touched anything for a while, so the interface steps back. */
 export const idle = signal(false);
 export const hidden = signal(false);
 export const begun = signal(false);
 export const trouble = signal('');
+/** A short notice, and a number that tells it from the previous one. */
+export const notice = signal<{ text: string; id: number } | null>(null);
 
 /** The sketchbook, when open. */
 export const sketch = signal<Sketch | null>(null);
@@ -65,11 +81,17 @@ export interface Sketch {
   past: Genome[];
 }
 
-export const jars = signal<Jar[]>([]);
-export interface Jar {
+/** Creatures that the player wants to keep. */
+export const kept = signal<Kept[]>([]);
+export interface Kept {
   id: number;
   name: string;
   genome: Genome;
+}
+
+let notices = 0;
+export function notify(text: string) {
+  notice.value = { text, id: ++notices };
 }
 
 /** Whether it is dark enough for the interface to switch to light ink. */

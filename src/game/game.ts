@@ -4,7 +4,7 @@
  * touch any of those directly; they read `state.ts` and call methods here.
  */
 import { batch } from '@preact/signals';
-import { Camera } from '../render/camera';
+import { Camera, type Insets } from '../render/camera';
 import { type Circle, Effects } from '../render/effects';
 import { Painter } from '../render/painter';
 import { Core } from '../sim/core';
@@ -27,11 +27,13 @@ import { keep, recall } from './storage';
 const INTRO = 4.2;
 const SAVE_EVERY = 20;
 const DROP = 'drop';
+const KEPT = 'kept';
 
 interface SavedDrop {
   data: Uint8Array;
   seed: number;
   name: string;
+  empty: boolean;
   species: Species[];
   entries: Entry[];
   moments: Moment[];
@@ -64,6 +66,12 @@ export class Game {
   private lastTouch = 0;
   private slow = 0;
   private fresh = true;
+  private address = 0;
+  /** A creature that the player has just released, and what they called it. */
+  private newborn: { id: number; name: string } | null = null;
+  private exposures: ((picture: Blob | null) => void)[] = [];
+  /** The creature in the sketchbook, as it is drawn right now. */
+  model: Snapshot | null = null;
   private observers = new Set<Observer>();
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -86,6 +94,9 @@ export class Game {
       Core.load(),
     ]);
     this.portraits = new Portraits(this.painter, this.core, this.sim);
+    void recall<state.Kept[]>(KEPT).then((kept) => {
+      state.kept.value = kept ?? [];
+    });
     this.last = performance.now();
     requestAnimationFrame((now) => this.loop(now));
   }
@@ -99,35 +110,55 @@ export class Game {
   }
 
   resize() {
-    const fitted = Math.abs(this.camera.goal.scale / this.camera.fitScale - 1) < 0.05;
     this.painter.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2));
-    this.camera.width = innerWidth;
-    this.camera.height = innerHeight;
-    if (fitted) this.camera.fit();
+    this.reframe(() => {
+      this.camera.width = innerWidth;
+      this.camera.height = innerHeight;
+    });
+  }
+
+  /** Tell how much of each edge is covered by panels. */
+  setInsets(insets: Insets) {
+    this.reframe(() => {
+      this.camera.insets = insets;
+    });
+  }
+
+  /** Whoever saw the whole drop before `change` still does afterwards. */
+  private reframe(change: () => void) {
+    const { camera } = this;
+    const zoom = camera.goal.scale / camera.fitScale;
+    change();
+    if (Math.abs(zoom - 1) < 0.05) camera.fit();
   }
 
   // ------------------------------------------------------------------------- worlds
 
   /** Begin a new drop. */
-  create({ seed, inks }: Recipe, name = '') {
+  create({ seed, inks, empty = false }: Recipe, name = '') {
     const levels = levelsOf(inks);
     this.forget(seed, name);
     batch(() => {
       state.levels.value = levels;
+      state.empty.value = empty;
       state.chronicle.value = [];
+      state.heard.value = 0;
+      state.paused.value = false;
     });
     this.intro = 0;
-    this.sim.create(seed, levels);
+    this.sim.create(seed, levels, empty);
     this.publishAddress();
   }
 
+  /** The same recipe with other luck. */
   newDrop() {
-    this.create({ seed: randomSeed(), inks: inksOf(state.levels.value) }, state.recipeName.value);
+    this.create({ ...this.recipe, seed: randomSeed() }, state.recipeName.value);
   }
 
   /** The recipe of the current drop, with the inks as they are now. */
   get recipe(): Recipe {
-    return { seed: state.seed.value, inks: inksOf(state.levels.value) };
+    const inks = inksOf(state.levels.value);
+    return { seed: state.seed.value, inks, ...(state.empty.value && { empty: true }) };
   }
 
   private forget(seed: number, name: string) {
@@ -159,9 +190,15 @@ export class Game {
     this.publishAddress();
   }
 
-  /** The address bar always holds the recipe, so copying it is sharing it. */
+  /**
+   * The address bar always holds the recipe, so copying it is sharing it. Browsers
+   * complain when it changes too often.
+   */
   private publishAddress() {
-    history.replaceState(null, '', `#${encode(this.recipe)}`);
+    clearTimeout(this.address);
+    this.address = window.setTimeout(() => {
+      history.replaceState(null, '', `#${encode(this.recipe)}`);
+    }, 250);
   }
 
   async save() {
@@ -172,6 +209,7 @@ export class Game {
       data: await sim.save(),
       seed: state.seed.value,
       name: state.recipeName.value,
+      empty: state.empty.value,
       species: [...book.all.values()],
       entries: chronicle.entries,
       moments: river.moments,
@@ -197,7 +235,9 @@ export class Game {
     this.fresh = false;
     batch(() => {
       state.levels.value = levels;
+      state.empty.value = saved.empty;
       state.chronicle.value = saved.entries;
+      state.heard.value = saved.entries.at(-1)?.id ?? 0;
     });
     this.publishAddress();
     return true;
@@ -221,6 +261,10 @@ export class Game {
       const creature = frame.watched && readCreature(frame.watched);
       if (!creature) state.gone.value = true;
       else if (creature.id === this.following) state.watched.value = creature;
+      if (creature && creature.id === this.newborn?.id) {
+        this.book.christen(creature.species, this.newborn.name);
+        this.newborn = null;
+      }
     }
     if (this.time - this.lastTold > 0.2) this.tell(snapshot);
     for (const observer of this.observers) observer(snapshot, frame);
@@ -254,6 +298,7 @@ export class Game {
   private tell({ header, count }: Snapshot) {
     this.lastTold = this.time;
     batch(() => {
+      state.near.value = this.camera.goal.scale > this.camera.fitScale * 1.25;
       state.clock.value = {
         time: header[HEADER.time]!,
         day: header[HEADER.day]!,
@@ -387,8 +432,7 @@ export class Game {
         break;
       case 'release': {
         const cargo = state.cargo.value;
-        if (!first || !cargo) return;
-        void this.sim.release(cargo.genome, x, y, 4);
+        if (first && cargo) void this.release(cargo.genome, cargo.name, x, y);
         break;
       }
       default:
@@ -396,6 +440,31 @@ export class Game {
     }
     this.lastTouch = this.time;
     this.sim.nudge();
+  }
+
+  /** Put a small family into the water and go to see them. */
+  async release(genome: Genome, name: string, x: number, y: number) {
+    const id = await this.sim.release(genome, x, y, 4);
+    if (!id) return state.notify('The drop is full');
+    this.newborn = { id, name };
+    this.meet(id);
+    this.camera.aim(x, y, Math.max(this.camera.goal.scale, this.camera.fitScale * 4));
+  }
+
+  keepInJar(genome: Genome, name: string) {
+    const id = 1 + Math.max(0, ...state.kept.value.map((k) => k.id));
+    this.setKept([{ id, name, genome }, ...state.kept.value]);
+    state.notify(`${name} is in a jar now. You find it in the sketchbook`);
+  }
+
+  setKept(kept: state.Kept[]) {
+    state.kept.value = kept;
+    void keep(KEPT, kept);
+  }
+
+  /** A picture of the next frame, without any of the interface. */
+  photo(): Promise<Blob | null> {
+    return new Promise((resolve) => this.exposures.push(resolve));
   }
 
   setSpeed(speed: number) {
@@ -423,14 +492,17 @@ export class Game {
 
   /** Where the model stands in the sketchbook: the middle of the free space. */
   get easel() {
-    const room = Math.min(innerWidth, innerHeight - 220);
-    return { scale: room / 9.5, x: innerWidth / 2, y: (innerHeight - 170) / 2 };
+    const narrow = state.narrow.value;
+    const [top, bottom] = narrow ? [170, 340] : [70, 190];
+    const room = Math.min(innerWidth - (narrow ? 0 : 560), innerHeight - top - bottom);
+    return { scale: room / 8.6, x: innerWidth / 2, y: top + (innerHeight - top - bottom) / 2 };
   }
 
   private drawSketch(dt: number, genome: Genome) {
     const { scale, x, y } = this.easel;
     this.painter.subject = 'model';
-    this.painter.pose(new Snapshot(pack(this.core.pose(genome, this.time * 0.8))));
+    this.model = new Snapshot(pack(this.core.pose(genome, this.time * 0.8)));
+    this.painter.pose(this.model);
     const view = {
       x: (innerWidth / 2 - x) / scale,
       y: (y - innerHeight / 2) / scale,
@@ -450,6 +522,8 @@ export class Game {
     this.sim.setSpeed(state.paused.value || state.sketch.value ? 0 : state.speed.value);
     this.sim.advance(dt);
     this.picture(dt);
+    // The canvas only holds a picture until the browser has shown it.
+    for (const resolve of this.exposures.splice(0)) this.canvas.toBlob(resolve, 'image/png');
     if (this.time - this.lastSaved > SAVE_EVERY) void this.save();
     requestAnimationFrame((next) => this.loop(next));
   }
@@ -473,6 +547,7 @@ export class Game {
       return;
     }
     if (this.snapshot) this.intro = Math.min(1, this.intro + dt / INTRO);
+    if (this.intro > 0.6) state.begun.value = true;
     if (state.tour.value && this.snapshot && this.intro >= 1) this.guide(dt, this.snapshot);
 
     const row = this.rowOf(this.following);

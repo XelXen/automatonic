@@ -132,6 +132,7 @@ export function listen(game: Game) {
       '-': () => camera.aim(camera.goal.x, camera.goal.y, camera.goal.scale / 1.3),
       escape: () => {
         if (sketch.value) game.closeSketch();
+        else if (hidden.value) hidden.value = false;
         else if (panel.value) panel.value = null;
         else if (shelf.value) shelf.value = null;
         else if (tool.value !== 'look') tool.value = 'look';

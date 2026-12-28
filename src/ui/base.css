@@ -1,0 +1,297 @@
+/* Paper, ink and the things that every part of the interface shares. */
+
+/* Registered, so that they can fade when night falls. */
+@property --on-paper {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2a2340;
+}
+@property --halo {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f8efdd;
+}
+@property --card {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fffaef;
+}
+
+:root {
+  --ink: #2a2340;
+  --ink-soft: #6a607c;
+  --line: rgb(42 35 64 / 0.13);
+  --tint: rgb(42 35 64 / 0.065);
+  --red: #e4573d;
+  --serif: Caprasimo, "Cooper Black", serif;
+  --sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  /* Cut by hand, so no two corners are the same. */
+  --cut: 24px 29px 22px 31px / 29px 22px 31px 24px;
+  --cut-small: 13px 16px 12px 17px / 16px 12px 17px 13px;
+  --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --ease: cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+
+.app {
+  position: fixed;
+  inset: 0;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.4;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    --on-paper 1.4s,
+    --halo 1.4s,
+    --card 1.4s;
+}
+.app.dark {
+  --on-paper: #fdf0d8;
+  --halo: #23214f;
+  --card: #f4ead6;
+}
+.app.idle {
+  cursor: none;
+}
+/* Once nobody needs them, the tools leave the table to the drop. */
+.app > * {
+  transition:
+    opacity 0.5s,
+    visibility 0.5s;
+}
+.idle > :is(.menu, .census, .shelf),
+.hidden > :not(.show-again, .notice, .trouble, .sketchbook),
+.waiting > :not(.wordmark, .notice, .trouble),
+.sketching > :not(.sketchbook, .notice, .trouble) {
+  opacity: 0;
+  visibility: hidden;
+  transition-duration: 1.2s;
+}
+
+:where(.app) :where(h1, h2, h3, p, ul, ol, dl, dd, figure) {
+  margin: 0;
+  padding: 0;
+}
+:where(.app) :where(ul, ol) {
+  list-style: none;
+}
+:where(.app) :where(h1, h2, h3) {
+  font-family: var(--serif);
+  font-weight: 400;
+  line-height: 1.1;
+}
+:where(.app) :where(button) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+:where(.app) :focus-visible {
+  outline: 2.5px solid var(--red);
+  outline-offset: 2px;
+}
+:where(.app) :where(svg) {
+  display: block;
+}
+
+.card {
+  color: var(--ink);
+  background: var(--card);
+  border-radius: var(--cut);
+  box-shadow:
+    0 0 0 1px rgb(42 35 64 / 0.05),
+    0 2px 3px rgb(42 35 64 / 0.1),
+    0 14px 34px -10px rgb(42 35 64 / 0.32);
+  pointer-events: auto;
+}
+
+/* Words that lie on the painting itself stay readable on any colour. */
+.wordmark,
+.census,
+.whispers,
+.caption,
+.sketchbook > .title {
+  color: var(--on-paper);
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 9px var(--halo);
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  position: relative;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    transform 0.25s var(--spring);
+}
+.icon-button:hover {
+  background: var(--tint);
+}
+.icon-button:active {
+  transform: scale(0.88);
+}
+.icon-button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--card);
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: var(--cut-small);
+  background: var(--tint);
+  transition:
+    background 0.15s,
+    transform 0.25s var(--spring),
+    opacity 0.2s;
+}
+.text-button:hover {
+  background: rgb(42 35 64 / 0.12);
+}
+.text-button:active {
+  transform: scale(0.95);
+}
+.text-button:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.text-button.main,
+.text-button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--card);
+}
+.text-button.main:hover {
+  background: var(--red);
+}
+
+.portrait {
+  width: var(--size);
+  height: var(--size);
+  opacity: 0;
+  transition: opacity 0.4s;
+  flex: none;
+}
+.portrait.dry {
+  opacity: 1;
+}
+
+/* Little flags that explain a button. */
+[data-tip] {
+  position: relative;
+}
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 20;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  padding: 5px 11px;
+  font: 500 13px / 1.3 var(--sans);
+  white-space: pre;
+  color: #fdf3df;
+  background: var(--ink);
+  border-radius: 9px 11px 8px 12px;
+  opacity: 0;
+  transform: translate(-50%, 5px);
+  transition:
+    opacity 0.12s,
+    transform 0.2s var(--ease);
+  pointer-events: none;
+}
+[data-side="below"]::after {
+  bottom: auto;
+  top: calc(100% + 9px);
+  transform: translate(-50%, -5px);
+}
+[data-side="left"]::after {
+  bottom: auto;
+  left: auto;
+  right: calc(100% + 9px);
+  top: 50%;
+  transform: translate(5px, -50%);
+}
+[data-side="right"]::after {
+  bottom: auto;
+  left: calc(100% + 9px);
+  top: 50%;
+  transform: translate(-5px, -50%);
+}
+@media (hover: hover) {
+  [data-tip]:is(:hover, :focus-visible)::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    transition-delay: 0.25s;
+  }
+  [data-side="left"]:is(:hover, :focus-visible)::after,
+  [data-side="right"]:is(:hover, :focus-visible)::after {
+    transform: translate(0, -50%);
+  }
+}
+
+.notice,
+.trouble {
+  position: absolute;
+  left: 50%;
+  top: 22px;
+  z-index: 30;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  font-weight: 600;
+  text-align: center;
+}
+.notice {
+  pointer-events: none;
+  animation: notice 3.6s both;
+}
+@keyframes notice {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -16px) rotate(-1deg);
+  }
+  8%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(-0.4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+.show-again {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: var(--on-paper);
+  opacity: 0.6;
+}
+.idle .show-again {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: has to win over everything */
+    animation-duration: 0.01s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: has to win over everything */
+    transition-duration: 0.01s !important;
+  }
+}
