@@ -9,7 +9,7 @@ use crate::arena::GRID;
 use crate::brain::Action;
 use crate::genome::{Genome, MAX_CELLS};
 use crate::math::clamp01;
-use crate::parts::{Layer, PART_COUNT};
+use crate::parts::{Layer, PART_COUNT, Part};
 use crate::species::{DIETS, Species};
 use crate::systems::live::main_diet;
 use crate::world::{Pose, World};
@@ -26,6 +26,12 @@ pub const SPECIES_FLOATS: usize = 16 + PART_COUNT;
 pub const DRAW_STRIDE: u32 = 32;
 /// Cell number that stands for the whole body.
 pub const DRAW_BODY: u32 = 16;
+
+/// What the painter needs to know about a body as a whole, as a sum of flags:
+/// 1 bites, 2 is a plant, 4 swims.
+fn mood(bites: bool, wood: f32, swims: bool) -> f32 {
+    bites as u8 as f32 + (wood > 0.45) as u8 as f32 * 2.0 + swims as u8 as f32 * 4.0
+}
 
 #[derive(Default)]
 pub struct Snapshot {
@@ -90,6 +96,7 @@ impl World {
             f32::from_bits(t.aged as u32),
             f32::from_bits(t.struck as u32),
             f32::from_bits(t.arrivals as u32),
+            climate.darkness(&self.rules),
         ]);
         out.resize(HEADER_FLOATS, 0.0);
     }
@@ -148,7 +155,7 @@ impl World {
                 self.cells.size[base],
                 f32::from_bits(cr.id),
                 f32::from_bits(species),
-                f32::from_bits(slot as u32),
+                mood(form.jaw > 0.0, form.wood, form.thrust > 0.0),
                 cr.age / (cr.lifespan * self.rules.lifespan).max(1.0),
             ]);
             cr.seen = Pose { x: cr.x, y: cr.y, c: cr.c, s: cr.s, phase: cr.phase };
@@ -158,7 +165,9 @@ impl World {
             let on = |layer: Layer| {
                 (0..body.len).filter(whole).filter(move |i| body.part[*i].spec().layer == layer)
             };
-            out.draw.extend(on(Layer::Under).map(|i| row + i as u32));
+            for layer in [Layer::Floor, Layer::Under] {
+                out.draw.extend(on(layer).map(|i| row + i as u32));
+            }
             out.draw.push(row + DRAW_BODY);
             out.draw.extend(on(Layer::Over).map(|i| row + i as u32));
 
@@ -331,40 +340,27 @@ pub fn portrait(genome: &Genome, beats: f32, out: &mut Snapshot) {
     out.events.clear();
     out.fields.clear();
     out.creatures.clear();
-    out.creatures.extend_from_slice(&[
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-        0.0,
-        1.0,
-        0.0,
-        genome.hue,
-        genome.accent,
-        genome.pattern,
-        0.37,
-        0.85,
-        0.5,
-        beats,
-        beats,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.35,
-        0.0,
-        if genome.has(crate::parts::Part::Lamp) { 0.6 } else { 0.0 },
-        0.0,
-        reach,
-        front,
-        -(low.0 - cx),
-        1.0,
-        f32::from_bits(1),
-        f32::from_bits(1),
-        0.0,
-        0.2,
-    ]);
+    let area = |part: Part| {
+        let own = (0..body.len).filter(|i| body.part[*i] == part);
+        own.map(|i| body.radius[i] * body.radius[i]).sum::<f32>()
+    };
+    let mass: f32 = body.radius[..body.len].iter().map(|r| r * r).sum();
+    let swims = area(Part::Tail) + area(Part::Fin) > 0.0;
+    let mood = mood(area(Part::Jaw) > 0.0, area(Part::Leaf) / mass, swims);
+    let glow = area(Part::Lamp).sqrt();
+    let id = f32::from_bits(1);
+    for texel in [
+        [0.0, 0.0, 0.0, 0.0],
+        [1.0, 0.0, 1.0, 0.0],
+        [genome.hue, genome.accent, genome.pattern, 0.37],
+        [0.85, 0.5, beats, beats],
+        [0.0, 0.0, 0.0, 0.0],
+        [0.35, 0.0, glow, 0.0],
+        [reach, front, cx - low.0, 1.0],
+        [id, id, mood, 0.2],
+    ] {
+        out.creatures.extend_from_slice(&texel);
+    }
     out.cells.clear();
     for i in 0..MAX_CELLS {
         let real = i < body.len;
@@ -387,7 +383,7 @@ pub fn portrait(genome: &Genome, beats: f32, out: &mut Snapshot) {
     let on = |layer: Layer| {
         (0..body.len).filter(move |i| body.part[*i].spec().layer == layer).map(|i| i as u32)
     };
-    out.draw.extend(on(Layer::Under));
+    out.draw.extend(on(Layer::Floor).chain(on(Layer::Under)));
     out.draw.push(DRAW_BODY);
     out.draw.extend(on(Layer::Over));
 }

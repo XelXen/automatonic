@@ -535,12 +535,16 @@ impl Climate {
         } else {
             (self.fade + dt / 60.0).min(1.0)
         };
-        let sun_height = 0.5 + 0.5 * cos(self.day * TAU);
-        let daylight = smoothstep(0.12, 0.72, sun_height);
         self.cold = rules.winter * smoothstep(0.25, 0.85, 0.5 - 0.5 * cos(self.year * TAU));
         let season = 1.0 - 0.93 * self.cold;
-        self.sky = lerp(1.0, daylight, rules.night) * season * self.fade;
+        self.sky = (1.0 - self.darkness(rules)) * season * self.fade;
         self.growth = season * lerp(1.0, self.fade, 0.9);
+    }
+
+    /// The share of the sun that the time of day takes away.
+    pub fn darkness(&self, rules: &Rules) -> f32 {
+        let sun_height = 0.5 + 0.5 * cos(self.day * TAU);
+        rules.night * (1.0 - smoothstep(0.12, 0.72, sun_height))
     }
 }
 

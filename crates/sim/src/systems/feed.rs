@@ -108,7 +108,9 @@ impl World {
     }
 
     pub(crate) fn add_plankton(&mut self, (x, y): (f32, f32)) {
-        if self.arena.shore_at(x, y) < 0.0 && self.motes.push(x, y, PLANKTON, false, 0.0) {
+        // Only for the painter, so it must not use up any of the world's randomness.
+        let looks = (x * 12.9898 + y * 78.233).abs().fract();
+        if self.arena.shore_at(x, y) < 0.0 && self.motes.push(x, y, PLANKTON, false, looks) {
             self.ledger.plankton += PLANKTON as f64;
         }
     }

@@ -50,9 +50,11 @@ pub const ALL: [Part; PART_COUNT] = [
     Root,
 ];
 
-/// Whether a part is painted below or above the skin of its body.
+/// The order in which a body is painted: roots on the floor, limbs under the skin,
+/// the skin itself, and everything else on top.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Layer {
+    Floor,
     Under,
     Over,
 }
@@ -98,7 +100,7 @@ pub const SPECS: [Spec; PART_COUNT] = [
     spec("lamp", Over, 0.045, 0.6, (0.22, 0.90), 0.36),
     spec("volt", Over, 0.080, 0.9, (0.28, 1.00), 0.48),
     spec("grip", Under, 0.045, 1.0, (0.25, 0.90), 0.42),
-    spec("root", Under, 0.018, 1.4, (0.28, 1.20), 0.52),
+    spec("root", Floor, 0.018, 1.4, (0.28, 1.20), 0.52),
 ];
 
 /// How good a part tuned to `x` is at a job. Halves are worth less than half, so it

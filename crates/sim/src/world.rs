@@ -199,7 +199,7 @@ pub struct Motes {
     /// Zero marks a mote that was eaten and will be swept up.
     pub energy: Vec<f32>,
     pub meat: Vec<bool>,
-    /// Pigment of the body the meat came from.
+    /// Pigment of the body the meat came from. For plankton, just a number of its own.
     pub hue: Vec<f32>,
 }
 
@@ -238,7 +238,7 @@ impl Motes {
 }
 
 /// Where energy entered and left. Together with the energy stored in the world this
-/// always adds up; `tests/ledger.rs` holds the simulation to it.
+/// always adds up; `tests/world.rs` holds the simulation to it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Ledger {
     pub sunlight: f64,

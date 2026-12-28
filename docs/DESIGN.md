@@ -20,15 +20,15 @@ being told to. Nothing on screen is scripted.
 
 ## Vocabulary
 
-| Word | Meaning |
-|---|---|
-| **Drop** | The world. A body of water with an edge. |
-| **Ink** | One rule of the world, with a level from 0 to 100 %. |
-| **Recipe** | A named set of ink levels, plus a seed. Shareable as a short code. |
-| **Part** | One cell of a body, with one job: leaf, mouth, jaw, tail, eye... |
-| **Heart** | The part every creature has. Holds the brain, glows with its energy. |
-| **Species** | A lineage whose bodies are still recognisably alike. |
-| **Chronicle** | The history of the drop, written as it happens. |
+| Word          | Meaning                                                              |
+| ------------- | -------------------------------------------------------------------- |
+| **Drop**      | The world. A body of water with an edge.                             |
+| **Ink**       | One rule of the world, with a level from 0 to 100 %.                 |
+| **Recipe**    | A named set of ink levels, plus a seed. Shareable as a short code.   |
+| **Part**      | One cell of a body, with one job: leaf, mouth, jaw, tail, eye...     |
+| **Heart**     | The part every creature has. Holds the brain, glows with its energy. |
+| **Species**   | A lineage whose bodies are still recognisably alike.                 |
+| **Chronicle** | The history of the drop, written as it happens.                      |
 
 ## What makes it different
 
@@ -36,7 +36,7 @@ The project takes its starting point from evolution-in-a-dish experiments, where
 bodies are assembled from specialised cells and small neural networks steer them.
 Automatonic changes four things.
 
-- **Bodies are symmetrical by default.** A gene can be *paired*, which grows a
+- **Bodies are symmetrical by default.** A gene can be _paired_, which grows a
   mirrored twin. That one rule turns lumps into animals, and it stops the endless
   spinning that lopsided swimmers fall into.
 - **Brains are born with instincts.** Founders start with weak reflexes such as
@@ -58,5 +58,5 @@ evening.
 ## What it is not
 
 - Not a management game: there are no goals, scores or fail states.
-- Not a physics-accurate biology model. It is an *honest* one: energy is conserved
+- Not a physics-accurate biology model. It is an _honest_ one: energy is conserved
   and booked in a ledger, and the same recipe always replays the same history.
